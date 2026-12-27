@@ -189,7 +189,7 @@ function drive() {
   $('bAuto').textContent = save.auto ? 'АКП' : 'МКП'; $('gears').hidden = save.auto; $('stick').hidden = false; if (!save.intro) { save.intro = true; persist(); modal('Как играть', 'Слева руль, справа педали. Газ, руль и короткий ручник: машина уйдёт боком. Дальше держи газ и веди занос стиком, можно перекладывать из стороны в сторону.\nКнопка «Трасса» переносит на ровную прямую, там идёт замер разгона.\nВ воздухе тяни стик: в стороны крутит бочку, вверх и вниз сальто.\nДеньги дают за прыжки, перевороты, занос и сбитые предметы.\nНе держи мотор в отсечке: он перегреется и загорится. Горящая машина на 20% быстрее, но за 10 секунд её надо потушить. Иначе сгорят все улучшения!', [['Поехали', null, 'main']]); }
 }
 $('bGarage').onclick = () => { if (phys.fire) { toast('Сначала потуши мотор!'); return; } T.bank(); if (trip) toast('За выезд заработано ' + fmt(trip)); enterGarage(); };
-function place(x, z) { phys.reset(x, z, 0); T.reset(); R.off(); camYaw = 0; for (let i = 0; i < 60 && World.update(x, z, 4) > 4; i++); cp.set(x, phys.p.y + 2, z - 6); marks.clear(); atStrip(); }
+function place(x, z) { dropAll(); phys.reset(x, z, 0); T.reset(); R.off(); camYaw = 0; for (let i = 0; i < 60 && World.update(x, z, 4) > 4; i++); cp.set(x, phys.p.y + 2, z - 6); marks.clear(); atStrip(); }
 const atStrip = () => { const s = World.stripDist(phys.p.x, phys.p.z) < 1; $('bTrack').textContent = s ? 'Кольцо' : 'Трасса'; return s; };
 $('bTrack').onclick = () => { if (burnt) return; if (phys.fire) { toast('Сначала потуши мотор!'); return; } T.bank(); const h = phys.heat; if (atStrip()) place(0, -12); else place(World.STRIP.x, World.STRIP.start - 3); phys.heat = h; };
 // замер разгона на трассе: стартует сам, когда трогаешься с места
@@ -212,10 +212,16 @@ $('gears').onclick = (e) => { const g = +e.target.dataset.g; if (g) shiftG(g); }
 $('tabs').onclick = (e) => { if (e.target.dataset.t) { sel = null; tab(e.target.dataset.t); refreshStand(); } };
 document.querySelectorAll('.pd').forEach((b) => { const k = b.dataset.k, f = (v) => (e) => { e.preventDefault(); if (v) { try { b.setPointerCapture(e.pointerId); } catch (x) { } sound(); } held[k] = v; b.classList.toggle('dn', !!v); }; b.onpointerdown = f(1); b.onpointerup = b.onpointercancel = b.onlostpointercapture = f(0); });
 let sid = null, so = [0, 0], orb = null;
-$('gl').onpointerdown = (e) => { const [x, y] = local(e); if (mode === 'drive' && x < W * .5 && sid === null) { sid = e.pointerId; $('gl').setPointerCapture(sid); const s = $('stick'), r = s.offsetWidth / 2; so = [clamp(x, r + 4, W * .5), clamp(y, r + 4, HH - r - 4)]; s.style.left = so[0] - r + 'px'; s.style.top = so[1] - r + 'px'; s.style.bottom = 'auto'; mv(x, y); sound(); } else if (mode === 'garage') { orb = x; $('gl').setPointerCapture(e.pointerId); } };
+$('gl').onpointerdown = (e) => { const [x, y] = local(e); if (mode === 'drive' && x < W * .5) { // новый палец всегда забирает джойстик себе, даже если прошлый «потерялся»
+    sid = e.pointerId; $('gl').setPointerCapture(sid); const s = $('stick'), r = s.offsetWidth / 2; so = [clamp(x, r + 4, W * .5), clamp(y, r + 4, HH - r - 4)]; s.style.left = so[0] - r + 'px'; s.style.top = so[1] - r + 'px'; s.style.bottom = 'auto'; mv(x, y); sound(); } else if (mode === 'garage') { orb = x; $('gl').setPointerCapture(e.pointerId); } };
 const mv = (x, y) => { const r = $('stick').offsetWidth / 2; stick = [clamp((x - so[0]) / r / .8, -1, 1), clamp((y - so[1]) / r / .8, -1, 1)]; $('stick').firstChild.style.transform = `translate(${stick[0] * r * .7}px,${stick[1] * r * .7}px)`; };
 $('gl').onpointermove = (e) => { const [x, y] = local(e); if (e.pointerId === sid) mv(x, y); else if (orb !== null) { orbit -= (x - orb) * .009; orb = x; } };
-$('gl').onpointerup = $('gl').onpointercancel = (e) => { orb = null; if (e.pointerId === sid) { sid = null; stick = [0, 0]; const s = $('stick'); s.style.left = s.style.top = s.style.bottom = ''; s.firstChild.style.transform = ''; } };
+const dropStick = () => { sid = null; stick = [0, 0]; const s = $('stick'); s.style.left = s.style.top = s.style.bottom = ''; s.firstChild.style.transform = ''; };
+$('gl').onpointerup = $('gl').onpointercancel = $('gl').onlostpointercapture = (e) => { orb = null; if (e.pointerId === sid) dropStick(); };
+// телефон не всегда сообщает, что палец убран: когда на экране нет касаний или игру свернули, отпускаем всё
+const dropAll = () => { dropStick(); orb = null; for (const k of Object.keys(held)) held[k] = 0; document.querySelectorAll('.pd').forEach((b) => b.classList.remove('dn')); };
+for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => { if (!e.touches.length) dropAll(); }, { capture: true, passive: true });
+for (const t of ['blur', 'pagehide', 'orientationchange']) addEventListener(t, dropAll); document.addEventListener('visibilitychange', dropAll);
 addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = 1; if (mode !== 'drive') return; if (e.code === 'KeyC') $('bCam').click(); if (e.code === 'KeyR') $('bFlip').click(); if (e.code === 'KeyF') $('bExt').click(); if (e.code === 'KeyE') shiftG(1); if (e.code === 'KeyQ') shiftG(-1); }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- деньги и трюки ----------
