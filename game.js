@@ -4,7 +4,7 @@ const CARP = ['battery', 'diff', 'brakes', 'radiator'], ALL = [...ENGINE, ...CAR
 
 // ---------- сохранение: телефон + облако ----------
 const KEY = 'draw-engine-save-1';
-const fresh = () => ({ v: 1, rev: 0, money: 600, lv: {}, engines: [{ parts: {}, pos: null }], car: {}, bat: null, color: '#ff3b30', hoodOff: false, cam: 0, auto: true, snd: true, intro: 0, rank: 0 });
+const fresh = () => ({ v: 1, rev: 0, money: 600, lv: {}, engines: [{ parts: {}, pos: null }], car: {}, bat: null, color: '#ff3b30', hoodOff: false, cam: 0, auto: true, snd: true, intro: 0, rank: 0, wing: 'none' });
 let save = fresh(), dirty = false, cloud = null, cloudReady = false, cloudBusy = false;
 const readLocal = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
 function persist(now) { save.rev++; dirty = true; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } if (now) push(); }
@@ -69,7 +69,7 @@ let toastT; const toast = (t) => { $('toast').textContent = t; $('toast').classL
 const el = (tag, cls, txt, fn) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (fn) e.onclick = fn; return e; };
 function modal(t, p, btns) { $('code')?.remove(); $('mt').textContent = t; $('mp').textContent = p; $('mb').replaceChildren(...btns.map(([l, f, c]) => el('button', c, l, () => { $('modal').hidden = true; f && f(); }))); $('modal').hidden = false; }
 function restat() { stats = calcStats(save.lv, mounted().length || 1, have()); phys.stats = stats; $('gmoney').textContent = fmt(save.money); }
-function refresh() { restat(); dress(car, save); refreshStand(); }
+function refresh() { restat(); dress(car, save); poseWing(car, save.wing, 1); refreshStand(); }
 function refreshStand() {
   while (show.children.length) { const o = show.children[0]; show.remove(o); o.traverse((m) => m.isMesh && m.geometry.dispose()); }
   const e = save.engines[eng]; stand.userData.e = null; const s = sel || nextStep(e);
@@ -175,6 +175,8 @@ function pUp(P) {
   if (hv.length < EXTRA.length) P.append(el('p', '', 'Ещё ' + (EXTRA.length - hv.length) + ' деталей тюнинга можно поставить на вкладке «Сборка».'));
 }
 function pPaint(P) {
+  const W = [['none', 'Без спойлера', 'Обычная езда: можно и боком, и сальто.'], ['small', 'Маленький', 'Максимум дрифта: газ и руль сразу срывают корму. На ходу убирается в багажник кнопкой «Спойлер», и машина едет как обычная.'], ['big', 'Большой', 'Машина приклеена к земле и поворачивает как по рельсам. Дрифта почти нет, сальто только с трамплинов.']];
+  const wr = el('div', 'row'); W.forEach(([k, n]) => wr.append(el('button', save.wing === k ? 'on' : '', n, () => { save.wing = k; wingK = 1; poseWing(car, k, 1); persist(); blip(600); tab('paint'); }))); P.append(el('h2', '', 'Спойлер'), wr, el('p', '', W.find((q) => q[0] === save.wing)[2]));
   P.append(el('h2', '', 'Цвет кузова')); const g = el('div', 'sw'); ['#ff3b30', '#ff8a1f', '#ffc821', '#2fc45f', '#12b5c9', '#2e6bff', '#8a4dff', '#ff5fa8', '#ffffff', '#c9d2e0', '#6b7489', '#23283d', '#7a1f2b', '#0f5c4a', '#b8ff3c', '#8a5a34'].forEach((c) => { const b = el('button', save.color === c ? 'on' : '', '', () => { save.color = c; car.paint.color.set(c); persist(); tab('paint'); }); b.style.background = c; b.setAttribute('aria-label', 'Цвет ' + c); g.append(b); }); P.append(g);
   P.append(el('p', '', 'Проведи пальцем по гаражу слева, чтобы повернуть машину.'), el('button', '', 'Перенести сохранение', transfer), el('button', '', 'Начать игру заново', () => modal('Начать заново?', 'Сотрутся деньги, уровни и все рисунки.', [['Стереть всё', () => { const r = save.rev; save = fresh(); save.rev = r; eng = 0; sel = null; persist(true); refresh(); tab('build'); }], ['Оставить', null, 'main']])));
 }
@@ -188,7 +190,7 @@ function transfer() {
 const okShape = (s) => s && Array.isArray(s.polys) && s.polys.length && s.polys.every((p) => [p.o, ...p.h].every((f) => Array.isArray(f) && f.length > 5 && f.every(Number.isFinite)));
 const okPos = (p) => p === null || p && [p.x, p.y, p.r].every(Number.isFinite);
 function load(t) {
-  let s = null; try { s = JSON.parse(t.trim().replace(/^MOTOR1:/, '')); if (!(s.v === 1 && Number.isFinite(s.money) && s.engines.length && s.engines.every((e) => okPos(e.pos) && Object.values(e.parts).every(okShape)) && Object.values(s.car).every(okShape) && okPos(s.bat) && Object.values(s.lv).every((n) => Number.isInteger(n) && n >= 0) && /^#[0-9a-f]{6}$/i.test(s.color))) s = null; } catch (e) { s = null; }
+  let s = null; try { s = JSON.parse(t.trim().replace(/^MOTOR1:/, '')); if (!(s.v === 1 && Number.isFinite(s.money) && s.engines.length && s.engines.every((e) => okPos(e.pos) && Object.values(e.parts).every(okShape)) && Object.values(s.car).every(okShape) && okPos(s.bat) && Object.values(s.lv).every((n) => Number.isInteger(n) && n >= 0) && /^#[0-9a-f]{6}$/i.test(s.color))) s = null; else if (!['none', 'small', 'big'].includes(s.wing)) s.wing = 'none'; } catch (e) { s = null; }
   if (!s) { toast('Код не подошёл. Скопируй его целиком'); return; }
   modal('Загрузить это сохранение?', 'В нём ' + fmt(s.money) + ' и моторов: ' + s.engines.length + '. Текущий прогресс здесь заменится.', [['Загрузить', () => { const r = Math.max(save.rev, s.rev || 0); save = { ...fresh(), ...s, rev: r }; eng = 0; sel = null; persist(true); refresh(); tab('paint'); toast('Сохранение загружено'); }, 'main'], ['Отмена', null]]);
 }
@@ -220,14 +222,14 @@ $('go').onclick = () => {
 };
 function drive() {
   sound(); $('garage').hidden = true; $('hud').hidden = false; $('toast').classList.remove('g', 'show'); mode = 'drive'; out.add(car.root);  phys.auto = save.auto; phys.stats = stats; trip = 0; $('trip').textContent = ''; T.reset(); buildGauges(); camYaw = 0; car.hood.visible = !save.hoodOff; car.bay.visible = save.hoodOff; car.hood.rotation.x = 0; place(0, -12); hudM();
-  $('bAuto').textContent = save.auto ? 'АКП' : 'МКП'; $('gears').hidden = save.auto; $('stick').hidden = false; if (save.intro !== 2) { save.intro = 2; persist(); modal('Как играть', 'Слева руль, справа педали. Газ, руль и короткий ручник: машина уйдёт боком. Дальше держи газ и веди занос стиком, можно перекладывать из стороны в сторону.\nКнопка «Трасса» переносит на ровную прямую, там замер разгона и гонки с соперниками.\nВ воздухе тяни стик: в стороны крутит бочку, вверх и вниз сальто.\nДеньги дают за прыжки, перевороты, занос и сбитые предметы.\nНитро: 5 секунд, впятеро быстрее, потом 60 секунд перезарядки.\nЕсли долго держать мотор в отсечке, он перегреется и заглохнет, пока сам не остынет. Детали при этом целы.', [['Поехали', null, 'main']]); }
+  $('bAuto').textContent = save.auto ? 'АКП' : 'МКП'; $('gears').hidden = save.auto; $('stick').hidden = false; wingOut = true; wingK = 1; $('bWing').hidden = save.wing !== 'small'; if (save.intro !== 3) { save.intro = 3; persist(); modal('Как играть', 'Слева руль, справа педали. Газ, руль и короткий ручник: машина уйдёт боком. Дальше держи газ и веди занос стиком, можно перекладывать из стороны в сторону.\nКнопка «Трасса» переносит на ровную прямую, там замер разгона и гонки с соперниками.\nВ воздухе тяни стик: в стороны крутит бочку, вверх и вниз сальто.\nДеньги дают за прыжки, перевороты, занос и сбитые предметы.\nНитро: 5 секунд, впятеро быстрее, потом 60 секунд перезарядки. С газа можно сдвинуть палец прямо на нитро, газ не отпустится.\nСпойлеры выбираются в гараже, вкладка «Вид»: они меняют всю езду.\nЕсли долго держать мотор в отсечке, он перегреется и заглохнет, пока сам не остынет. Детали при этом целы.', [['Поехали', null, 'main']]); }
 }
 $('bGarage').onclick = () => { race.stop(); T.bank(); if (trip) toast('За выезд заработано ' + fmt(trip)); enterGarage(); };
 function place(x, z) { dropAll(); phys.reset(x, z, 0); T.reset(); R.off(); camYaw = 0; for (let i = 0; i < 60 && World.update(x, z, 4) > 4; i++); cp.set(x, phys.p.y + 2, z - 6); marks.clear(); atStrip(); }
 const atStrip = () => { const s = World.stripDist(phys.p.x, phys.p.z) < 1; $('bTrack').textContent = s ? 'Кольцо' : 'Трасса'; return s; };
 $('bTrack').onclick = () => { race.stop(); T.bank(); const h = phys.heat, hot = phys.hot; if (atStrip()) place(0, -12); else place(World.STRIP.x, World.STRIP.start - 3); phys.heat = h; phys.hot = hot; };
 const nitro = () => { if (mode !== 'drive' || nWait > 0 || phys.hot || !$('modal').hidden || (race.on && race.t < 0)) return; phys.nitro = NITRO_T; nWait = NITRO_WAIT + NITRO_T; shake = .35; noise(1.3, 1900, .5); say('Нитро!'); };
-$('bNitro').onpointerdown = (e) => { e.preventDefault(); nitro(); };
+const flipWing = () => { if (mode !== 'drive' || save.wing !== 'small') return; wingOut = !wingOut; noise(.25, 900, .25); say(wingOut ? 'Спойлер поднят: дрифт' : 'Спойлер убран'); }; $('bWing').onclick = flipWing;
 // гонка по прямой против трёх соперников: их сила идёт от твоей машины и растёт с победами
 const LANE = [-323, -329, -317, -311], PRIZE = { 402: 400, 1000: 700, 3000: 1500, 10000: 4000 }, NAMES = ['Гайка', 'Клапан', 'Шайба'];
 const race = {
@@ -277,7 +279,25 @@ $('bCam').onclick = () => { save.cam = save.cam ? 0 : 1; persist(); }; $('bAuto'
 $('bSnd').onclick = () => { save.snd = !save.snd; $('bSnd').classList.toggle('off', !save.snd); persist(); sound(); }; $('bFlip').onclick = () => { const a = Math.atan2(phys.Z.x, phys.Z.z), h = phys.heat, f = phys.hot; phys.reset(phys.p.x, phys.p.z, a); phys.heat = h; phys.hot = f; T.reset(); };
 $('gears').onclick = (e) => { const g = +e.target.dataset.g; if (g) shiftG(g); }; const shiftG = (g) => { const n = clamp(phys.gear + g, 1, 6); if (n !== phys.gear) { phys.gear = n; phys.shift = .12; } };
 $('tabs').onclick = (e) => { if (e.target.dataset.t) { sel = null; tab(e.target.dataset.t); refreshStand(); } };
-document.querySelectorAll('.pd').forEach((b) => { const k = b.dataset.k, f = (v) => (e) => { e.preventDefault(); if (v) { try { b.setPointerCapture(e.pointerId); } catch (x) { } sound(); } held[k] = v; b.classList.toggle('dn', !!v); }; b.onpointerdown = f(1); b.onpointerup = b.onpointercancel = b.onlostpointercapture = f(0); });
+// педали и нитро: каждый палец сам по себе, одним пальцем можно накрыть две кнопки или перекатиться с газа, не отпуская его
+const PB = [...document.querySelectorAll('.pd'), $('bNitro')], fingers = new Map(), keyOf = (b) => b.dataset.k || 'nitro';
+const press = () => { const on = new Set(); for (const f of fingers.values()) for (const k of f) on.add(k); for (const b of PB) { const k = keyOf(b), v = on.has(k); if (k !== 'nitro') held[k] = v ? 1 : 0; b.classList.toggle('dn', v); } };
+function feel(e, was) { // какие кнопки под пальцем: точное попадание плюс соседние в пределах подушечки
+  const x = e.clientX, y = e.clientY, hit = new Set(); let main = null;
+  for (const b of PB) { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)), k = keyOf(b); if (!d) main = k; if (d < (k === 'nitro' ? 13 : 0) || !d) hit.add(k); }
+  if (!hit.size) return was; if (was && was.has('gas') && main !== 'brake') hit.add('gas'); if (main === 'brake') hit.delete('gas');
+  if (hit.has('nitro') && !(was && was.has('nitro'))) nitro(); return hit;
+}
+for (const b of PB) b.addEventListener('pointerdown', (e) => { e.preventDefault(); sound(); fingers.set(e.pointerId, feel(e, null) || new Set([keyOf(b)])); press(); });
+addEventListener('pointermove', (e) => { const f = fingers.get(e.pointerId); if (f) { fingers.set(e.pointerId, feel(e, f)); press(); } });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (fingers.delete(e.pointerId)) press(); });
+// остальные кнопки: айфон не присылает им «клик», пока на экране другие пальцы, поэтому нажимаем сами
+{ const down = new Map(), H = $('hud'), btn = (e) => { const b = e.target.closest && e.target.closest('button'); return b && !PB.includes(b) ? b : null; }; let mine = false;
+  H.addEventListener('pointerdown', (e) => { const b = btn(e); if (b && e.pointerType !== 'mouse') down.set(e.pointerId, [b, e.clientX, e.clientY]); });
+  addEventListener('pointerup', (e) => { const d = down.get(e.pointerId); down.delete(e.pointerId); if (!d || Math.hypot(e.clientX - d[1], e.clientY - d[2]) > 40) return; block = performance.now(); mine = true; d[0].click(); mine = false; });
+  addEventListener('pointercancel', (e) => down.delete(e.pointerId)); let block = -1e4;
+  addEventListener('click', (e) => { if (!mine && e.isTrusted && performance.now() - block < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+  H.addEventListener('touchend', (e) => { if (e.cancelable && e.target.closest('button')) e.preventDefault(); }, { passive: false }); }
 let sid = null, so = [0, 0], orb = null;
 $('gl').onpointerdown = (e) => { const [x, y] = local(e); if (mode === 'drive' && x < W * .5) { // новый палец всегда забирает джойстик себе, даже если прошлый «потерялся»
     sid = e.pointerId; $('gl').setPointerCapture(sid); const s = $('stick'), r = s.offsetWidth / 2; so = [clamp(x, r + 4, W * .5), clamp(y, r + 4, HH - r - 4)]; s.style.left = so[0] - r + 'px'; s.style.top = so[1] - r + 'px'; s.style.bottom = 'auto'; mv(x, y); sound(); } else if (mode === 'garage') { orb = x; $('gl').setPointerCapture(e.pointerId); } };
@@ -286,10 +306,10 @@ $('gl').onpointermove = (e) => { const [x, y] = local(e); if (e.pointerId === si
 const dropStick = () => { sid = null; stick = [0, 0]; const s = $('stick'); s.style.left = s.style.top = s.style.bottom = ''; s.firstChild.style.transform = ''; };
 $('gl').onpointerup = $('gl').onpointercancel = $('gl').onlostpointercapture = (e) => { orb = null; if (e.pointerId === sid) dropStick(); };
 // телефон не всегда сообщает, что палец убран: когда на экране нет касаний или игру свернули, отпускаем всё
-const dropAll = () => { dropStick(); orb = null; for (const k of Object.keys(held)) held[k] = 0; document.querySelectorAll('.pd').forEach((b) => b.classList.remove('dn')); };
+const dropAll = () => { dropStick(); orb = null; fingers.clear(); press(); };
 for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => { if (!e.touches.length) dropAll(); }, { capture: true, passive: true });
 for (const t of ['blur', 'pagehide', 'orientationchange']) addEventListener(t, dropAll); document.addEventListener('visibilitychange', dropAll);
-addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = 1; if (mode !== 'drive') return; if (e.code === 'KeyC') $('bCam').click(); if (e.code === 'KeyR') $('bFlip').click(); if (e.code === 'KeyN' || e.code === 'ShiftLeft') nitro(); if (e.code === 'KeyE') shiftG(1); if (e.code === 'KeyQ') shiftG(-1); }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = 1; if (mode !== 'drive') return; if (e.code === 'KeyC') $('bCam').click(); if (e.code === 'KeyR') $('bFlip').click(); if (e.code === 'KeyG') flipWing(); if (e.code === 'KeyN' || e.code === 'ShiftLeft') nitro(); if (e.code === 'KeyE') shiftG(1); if (e.code === 'KeyQ') shiftG(-1); }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- прокрутка панелей ----------
 // Экран бывает повёрнут стилями, и родная прокрутка телефона путает направления, поэтому листаем сами
@@ -392,7 +412,7 @@ function dial(id, S, max, step, lab, red) { const c = S / 2, R = c - 6; let h = 
 let gS, gT; function buildGauges() { const top = stats.vmax * 3.6 * 1.25, st = [20, 40, 50, 100, 200, 500, 1000].find((s) => top / s <= 9) || 2000; sMax = Math.ceil(top / st) * st; gS = dial('speedo', 140, sMax, st, 'км/ч'); gT = dial('tach', 120, 8, 1, 'об/мин ×1000', 7); }
 
 // ---------- камера и кадр ----------
-let camYaw = 0, nWait = 0, shake = 0, fov = 62, acc = 0, last = 0, slow = 0, frames = 0, smokeT = 0, bodyRoll = 0; const PH = 1 / 120;
+let camYaw = 0, nWait = 0, wingOut = true, wingK = 1, shake = 0, fov = 62, acc = 0, last = 0, slow = 0, frames = 0, smokeT = 0, bodyRoll = 0; const PH = 1 / 120;
 function stepDrive(dt) {
   const I = phys.in, K = keys; let stop = !$('modal').hidden; I.steer = stop ? 0 : -clamp(stick[0] + (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), -1, 1); I.pitch = -clamp(stick[1], -1, 1); if (Math.abs(I.pitch) < .25) I.pitch = 0; if (K.KeyI) I.pitch = 1; if (K.KeyK) I.pitch = -1;
   if (Math.abs(I.steer) < .06) I.steer = 0; if (race.on && race.t < 0) stop = true; I.gas = !stop && (held.gas || K.ArrowUp || K.KeyW) ? 1 : 0; I.brake = !stop && (held.brake || K.ArrowDown || K.KeyS) ? 1 : 0; I.hand = !stop && (held.hand || K.Space) ? 1 : 0;
@@ -405,6 +425,8 @@ function stepDrive(dt) {
   if (em && phys.heat > .6 || phys.hot && em) puff(eng3(), [phys.v.x * .7, 1.6, phys.v.z * .7], [.85, .87, .92], .22 + phys.heat * .2, .8, 1.6);
   if (phys.hot && em && phys.heat > .55) { const p = eng3(); p[0] += Math.random() - .5; puff(p, [phys.v.x * .75, 2 + Math.random() * 2, phys.v.z * .75], [1, .5, .1], .45, .5, .5).f = 1; }
   $('hot').hidden = !phys.hot; if (phys.hot) $('hotN').textContent = Math.ceil(phys.heat * 8 / Math.sqrt(stats.cool)) + ' с';
+  // спойлер выезжает и прячется прямо на ходу
+  wingK = clamp(wingK + (wingOut ? dt : -dt) * 3.5, 0, 1); poseWing(car, save.wing, wingK); phys.wing = save.wing === 'small' && wingK < .5 ? 'none' : save.wing; $('bWing').classList.toggle('act', wingOut);
   // нитро
   if ($('modal').hidden) nWait = Math.max(0, nWait - dt); const on = phys.nitro > 0; if (!on && nWait > NITRO_WAIT) nWait = NITRO_WAIT; car.flame.visible = on;
   if (on) { car.flame.userData.tick(last * .001); if (em) for (const x of [-.5, .5]) { const p = v1.set(x, -.3, -3.4).applyQuaternion(phys.q).add(phys.p).toArray(); puff(p, [phys.v.x * .6 + Math.random() - .5, .6 + Math.random(), phys.v.z * .6 + Math.random() - .5], [1, .5, .1], .6, .4, .8).f = 1; } }
@@ -448,7 +470,7 @@ async function boot() {
   await step('Открываю гараж…', 85); car = buildCar(); car.flame = buildFlame(); car.body.add(car.flame); const c = connect(); await Promise.race([c, new Promise((r) => setTimeout(r, l ? 2500 : 5000))]); $('bSnd').classList.toggle('off', !save.snd); explodeT = full(save.engines[0]) ? 0 : 1; enterGarage(); document.fonts?.ready.then(() => curTab === 'bay' && drawBay()); $('load').remove(); requestAnimationFrame(frame);
   if (!Object.keys(save.engines[0].parts).length) modal('Привет, механик!', 'Машина есть, мотора нет. Нарисуй 12 деталей пальцем, и они станут объёмными.\nЛюбую деталь можно взять готовой, если рисовать лень.', [['Собрать самому', null, 'main'], ['Готовый мотор, сразу кататься', () => { for (const id of ALL) put(id, trace(SAMPLE[id], id)); explodeT = 0; finish(save.engines[0]); }]]);
 }
-window.GAME = { race, nitro, copies, load, place, get car() { return car; }, gl, trace, fits, findPlace, get save() { return save; }, set save(s) { save = s; }, phys, refresh, tab, World, get quality() { return quality; }, drive };
+window.GAME = { held, race, nitro, copies, load, place, get car() { return car; }, gl, trace, fits, findPlace, get save() { return save; }, set save(s) { save = s; }, phys, refresh, tab, World, get quality() { return quality; }, drive };
 if (!window.THREE) $('loadt').textContent = 'Не загрузилась 3D-библиотека. Проверь интернет и открой страницу снова.';
 else boot().catch((e) => { const p = $('loadt'); if (p) p.textContent = 'Игра не запустилась: ' + e.message; console.error(e); });
 }

@@ -24,7 +24,11 @@ function buildCar() {
   side((s) => { s.moveTo(-1.02, -.1); s.lineTo(-1.02, .26); s.quadraticCurveTo(-1.5, .355, -2.0, .32); s.quadraticCurveTo(-2.1, .27, -2.09, .05); s.lineTo(-2.0, -.3); s.lineTo(-1.8, -.3); s.lineTo(-1.7, -.1); s.closePath(); }, 1.36, .03, paint, 0);
   box(1.34, .05, 2.5, black, 0, -.33, -.4); box(1.3, .04, 1.12, black, 0, -.32, 1.3); box(1.32, .56, .05, black, 0, -.05, .76); box(.5, .09, .02, white, 0, -.02, -2.115); box(.9, .12, .03, black, 0, -.27, -2.08);
   // спойлер
-  const wing = side((s) => { s.moveTo(-2.16, .62); s.lineTo(-1.82, .56); s.lineTo(-1.82, .59); s.lineTo(-2.16, .67); s.closePath(); }, 1.62, .008, paint, 0); for (const k of [1, -1]) { box(.04, .28, .14, dark, k * .5, .45, -1.95); box(.03, .16, .4, dark, k * .82, .6, -1.99); } wing.receiveShadow = true;
+  const small = new THREE.Group(), large = new THREE.Group(); body.add(small, large);
+  side((s) => { s.moveTo(-2.16, .62); s.lineTo(-1.82, .56); s.lineTo(-1.82, .59); s.lineTo(-2.16, .67); s.closePath(); }, 1.62, .008, paint, 0, small); for (const k of [1, -1]) { box(.04, .28, .14, dark, k * .5, .45, -1.95, small); box(.03, .16, .4, dark, k * .82, .6, -1.99, small); }
+  side((s) => { s.moveTo(-2.42, 1.16); s.quadraticCurveTo(-2.1, 1.0, -1.78, 1.03); s.lineTo(-1.78, 1.07); s.quadraticCurveTo(-2.1, 1.05, -2.42, 1.22); s.closePath(); }, 2.0, .008, paint, 0, large);
+  side((s) => { s.moveTo(-2.56, 1.34); s.lineTo(-2.36, 1.23); s.lineTo(-2.35, 1.26); s.lineTo(-2.54, 1.39); s.closePath(); }, 2.0, .006, dark, 0, large);
+  for (const k of [1, -1]) { side((s) => { s.moveTo(-2.6, .96); s.lineTo(-1.72, .92); s.lineTo(-1.72, 1.14); s.lineTo(-2.3, 1.42); s.lineTo(-2.6, 1.42); s.closePath(); }, .035, 0, dark, k * 1.01, large); side((s) => { s.moveTo(-2.02, .28); s.lineTo(-1.72, .28); s.lineTo(-1.94, 1.06); s.lineTo(-2.14, 1.06); s.closePath(); }, .05, 0, dark, k * .52, large); box(.03, .06, .5, white, k * 1.035, 1.04, -2.1, large); }
   // капот
   const hood = new THREE.Group(); hood.position.set(0, .235, .74); body.add(hood);
   const hs = side((s) => { s.moveTo(0, .0); s.quadraticCurveTo(.7, .02, 1.2, -.11); s.lineTo(1.2, -.15); s.quadraticCurveTo(.7, -.02, 0, -.04); s.closePath(); }, 1.32, .008, paint, 0, hood); hs.position.y = .02;
@@ -56,14 +60,14 @@ function buildCar() {
   const under = new THREE.Group(); under.position.set(0, -.28, -1.28); body.add(under); const nose = new THREE.Group(); nose.position.set(0, -.08, 1.8); body.add(nose);
   root.traverse((o) => { if (o.isMesh && o.material !== glass) o.receiveShadow = false; });
   const lf = lampF.splice(0), lr = lampR.splice(0);
-  return { root, body, pivot, paint, hood, top, screens, sw: swi, wheels, bay, under, nose, lf, lr, glass };
+  return { small, large, root, body, pivot, paint, hood, top, screens, sw: swi, wheels, bay, under, nose, lf, lr, glass };
 }
 const lampF = [], lampR = [];
 // лёгкая модель соперника: весь кузов в одном куске
 let botG = null;
 function buildBot(color) {
   if (!botG) {
-    const c = buildCar(), paint = [], rest = [], wh = [[], []]; c.root.updateMatrixWorld(true); const skip = new Set();
+    const c = buildCar(), paint = []; c.large.removeFromParent(); const rest = [], wh = [[], []]; c.root.updateMatrixWorld(true); const skip = new Set();
     c.wheels.forEach((w, i) => { const inv = w.h.matrixWorld.clone().invert(); w.h.traverse((o) => { skip.add(o); if (o.isMesh && i < 2) wh[i].push([o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)), o.material.color]); }); });
     c.root.traverse((o) => { if (!o.isMesh || skip.has(o)) return; (o.material === c.paint ? paint : rest).push([o.geometry.clone().applyMatrix4(o.matrixWorld), o.material === c.paint ? '#ffffff' : o.material.color]); });
     botG = { paint: World.merge(paint), rest: World.merge(rest), wh: wh.map((l) => World.merge(l)), at: c.wheels.map((w) => [w.x, w.z]), m: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide }) };
@@ -72,6 +76,10 @@ function buildBot(color) {
   for (const [g, m] of [[botG.paint, pm], [botG.rest, botG.m]]) { const o = new THREE.Mesh(g, m); o.castShadow = true; body.add(o); }
   const wheels = botG.at.map(([x, z], i) => { const o = new THREE.Mesh(botG.wh[i % 2], botG.m); o.position.set(x, -.28, z); root.add(o); return o; }), flame = buildFlame(); body.add(flame);
   return { root, body, wheels, flame };
+}
+// k: 1 спойлер поднят, 0 спрятан в багажник
+function poseWing(car, type, k) {
+  car.large.visible = type === 'big'; car.small.visible = type === 'small' && k > .02; const h = 1 - k; car.small.position.set(0, -.4 * h, -1.95 * .3 * h + .06 * h); car.small.scale.set(1 - .06 * h, 1, 1 - .3 * h);
 }
 // огонь из выхлопа при нитро
 function buildFlame() {
