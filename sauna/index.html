@@ -99,7 +99,7 @@ header,main,nav,#toast{display:none!important}#print{display:block;font-size:12p
 <div class="bar"><h1>Расчёт сауны</h1><select id="proj" aria-label="Проект"></select>
 <details id="menu"><summary>Меню</summary><div>
 <label>Название проекта<input id="pname" autocomplete="off"></label>
-<label>Валюта<select id="cur"><option>₽</option><option>₴</option><option>₸</option><option>Br</option><option>€</option><option>$</option><option>zł</option></select></label>
+<label>Валюта<select id="cur"><option value="₴">₴ гривна</option><option value="$">$ доллар</option></select></label>
 <button type="button" data-act="new">Новый проект</button><button type="button" data-act="dup">Сделать копию</button><button type="button" data-act="print">Печать или PDF</button><button type="button" data-act="share">Отправить список материалов</button><button type="button" data-act="csv">Скачать таблицу для Excel</button><button type="button" data-act="save">Сохранить проект файлом</button><button type="button" data-act="load">Открыть проект из файла</button><button type="button" data-act="del">Удалить проект</button>
 </div></details></div>
 <div id="top"></div>
@@ -121,7 +121,7 @@ const newBench = (o = {}) => ({ name: 'Лавка', wall: '1', full: true, x: '0
 const newExtra = (o = {}) => ({ name: '', base: 'one', qty: '1', unit: 'шт', price: '', ...o });
 
 const defaults = () => ({
-  v: 1, name: 'Пример: сауна 2,4 × 2,0', cur: '₽',
+  v: 1, name: 'Пример: сауна 2,4 × 2,0', cur: '₴',
   room: { measured: 'rough', shape: 'rect', A: '2400', B: '2000', C: '2400', D: '2000', slope: false, H: '2300', H3: '2100', diag: '', floorT: '0' },
   openings: [newOpening({ glass: true })], niches: [],
   lin: { wood: 'Липа', t: '14', full: '96', work: '88', stocks: '2000, 2200, 2500, 3000', reserve: '5', dir: 'v', w1: true, w2: true, w3: true, w4: true, ceil: true, areaBy: 'full' },
@@ -563,7 +563,7 @@ const set = (o, p, v) => { const k = p.split('.'), l = k.pop(); k.reduce((x, i) 
 const KEY = 'sauna-calc-v1';
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const merge = (d, s) => { const o = { ...d }; if (isObj(s)) for (const k in s) { if (k === '__proto__') continue; if (isObj(d[k])) o[k] = merge(d[k], s[k]); else if (Array.isArray(d[k])) { if (Array.isArray(s[k])) o[k] = s[k]; } else if (!isObj(s[k]) && !Array.isArray(s[k])) o[k] = s[k]; else if (d[k] === undefined && isObj(s[k])) o[k] = s[k]; } return o; };
-const normal = (s) => { const o = merge(defaults(), s); const L = (a, f) => (Array.isArray(a) ? a : []).filter(isObj).map((x) => merge(f(), x)); o.openings = L(o.openings, newOpening); o.benches = L(o.benches, newBench); o.niches = L(o.niches, newNiche); o.extras = L(o.extras, newExtra); for (const x of [...o.openings, ...o.benches, ...o.niches, o.stove]) if (!/^[1-4]$/.test(x.wall)) x.wall = '1'; return o; };
+const normal = (s) => { const o = merge(defaults(), s); if (o.cur !== '$') o.cur = '₴'; const L = (a, f) => (Array.isArray(a) ? a : []).filter(isObj).map((x) => merge(f(), x)); o.openings = L(o.openings, newOpening); o.benches = L(o.benches, newBench); o.niches = L(o.niches, newNiche); o.extras = L(o.extras, newExtra); for (const x of [...o.openings, ...o.benches, ...o.niches, o.stove]) if (!/^[1-4]$/.test(x.wall)) x.wall = '1'; return o; };
 let db = { cur: 0, list: [] }, saveFailed = false;
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d?.list?.length) db = { cur: Math.min(d.cur | 0, d.list.length - 1), list: d.list.map(normal) }; } catch { /* хранилище недоступно */ }
 if (!db.list.length) db.list.push(normal({}));
