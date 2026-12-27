@@ -1,0 +1,47 @@
+// Проверка расчёта на примерах, посчитанных вручную: node sauna/test.js
+const fs = require('fs'), assert = require('assert');
+const src = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script id="calc">([\s\S]*?)<\/script>/)[1];
+const { calculate, defaults, cutStock, newBench, newOpening } = new Function(src + ';return {calculate,defaults,cutStock,newBench,newOpening}')();
+const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, `${a} != ${b}`);
+const item = (R, id) => R.items.find((i) => i.id === id);
+const plain = () => { const S = defaults(); Object.assign(S.room, { measured: 'clean', A: '2000', B: '1500', H: '2100' }); S.openings = []; S.benches = []; S.stove.on = false; S.floor.trap = false; return S; };
+
+{ // площади: периметр 7 м × 2,1 = 14,7; потолок 3
+  const R = calculate(plain()); near(R.sWalls / 1e6, 14.7); near(R.sCeil / 1e6, 3); near(R.volume / 1e9, 6.3);
+  near(R.RA, 2168); near(R.RB, 1668); // 50 + 20 + 14 с каждой стороны
+  // вагонка 88: 23 + 18 + 23 + 18 = 82 по 2100, потолок 23 по 1500
+  near(R.products[0].cut.need, 82 * 2100 + 23 * 1500);
+}
+{ // проём вычитается, доски над дверью короче
+  const S = plain(); S.openings = [newOpening({ wall: '1', x: '880', w: '880', h: '1900' })]; const R = calculate(S);
+  near(R.sWalls / 1e6, 14.7 - 0.88 * 1.9); const w = R.walls[0].lin; assert.equal(w.filter((p) => p.len === 200).length, 10); assert.equal(w.length, 23);
+}
+{ // доска, задевшая проём краем, остаётся целой
+  const S = plain(); S.openings = [newOpening({ wall: '1', x: '900', w: '700' })]; assert.equal(calculate(S).walls[0].lin.filter((p) => p.len === 200).length, 7); // целиком в 900..1600 попадают ряды 11–17: от 968 до 1584
+}
+{ // наклонный потолок
+  const S = plain(); S.room.slope = true; S.room.H3 = '1800'; const R = calculate(S);
+  near(R.sWalls / 1e6, 2 * 2.1 + 2 * 1.8 + 2 * 1.5 * 1.95, 1e-9); near(R.sCeil / 1e6, 2 * Math.hypot(1.5, 0.3), 1e-9);
+}
+{ // те же размеры, введённые по голым стенам, дают тот же результат
+  const S = plain(); Object.assign(S.room, { measured: 'rough', A: '2168', B: '1668', H: '2184' }); const R = calculate(S); near(R.a, 2000); near(R.b, 1500); near(R.h1, 2100); near(R.sWalls / 1e6, 14.7);
+}
+{ // раскрой
+  const c = cutStock([1000, 1000, 1000], [2000, 3000], 0); assert.equal(c.total, 3000);
+  assert.equal(cutStock([1000, 1000, 1000], [3000], 4).bins.length, 2); // пропил не даёт вырезать три из одной
+  const j = cutStock([5000], [2000, 3000], 4); assert.equal(j.joints, 1); assert.equal(j.need, 5000);
+  for (let k = 0; k < 200; k++) { const p = Array.from({ length: 1 + k % 40 }, () => 50 + Math.floor(Math.random() * 2900)), r = cutStock(p, [2000, 2500, 3000], 4); near(r.need, p.reduce((a, b) => a + b)); for (const b of r.bins) assert(b.took.reduce((a, x) => a + x, 0) + 4 * (b.took.length - 1) <= b.L + 0.1); }
+}
+{ // лавка 1800 × 590: 6 досок по 90 и щели 10; опоры 0, 500, 1000, 1500, 1760; ножки 0, 900, 1760
+  const S = plain(); S.benches = [newBench({ full: false, x: '100', len: '1800', depth: '590', top: '1000' })]; const q = calculate(S).benches[0];
+  assert.equal(q.cnt, 6); near(q.gap, 10); assert.equal(q.cross.length, 5); assert.equal(q.legs.length, 3); assert.equal(q.legH, 1000 - 26 - 70);
+  assert.deepEqual(q.pcsF.slice().sort((a, b) => b - a), [1800, 1800, 904, 904, 904, 510, 510, 510, 510, 510]);
+}
+{ // цена за м² по полной ширине
+  const S = plain(); S.prices.lin = { v: '1000', u: 'м²' }; const i = item(calculate(S), 'lin'); near(i.cost, i.units['м'] * 0.096 * 1000, 1e-6);
+}
+{ // ошибки ловятся
+  const errs = (f) => { const S = defaults(); f(S); return calculate(S).checks.filter((c) => c.k === 'err').length; };
+  assert.equal(errs(() => {}), 0); assert(errs((S) => { S.room.A = ''; })); assert(errs((S) => { S.openings[0].x = '2300'; })); assert(errs((S) => { S.stove.wall = '1'; })); assert(errs((S) => { S.benches[1].off = '0'; S.benches[1].top = '1000'; })); assert(errs((S) => { S.lin.stocks = ''; }));
+}
+console.log('Все проверки прошли');

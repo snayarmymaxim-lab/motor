@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расчёт сауны</title>
+<meta name="description" content="Чертёж сауны, площади стен и потолка, раскрой вагонки, бруса и досок, смета. Работает без интернета.">
+<meta name="theme-color" content="#f0b75e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3a2412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Сауна">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#24170c;--soft:#6b5644;--head:#f0b75e;--headink:#24170c;--line:#ddcfbf;--fill:#f8f1e8;--acc:#b9330f;--accink:#fff;--wood:#f3d6a6;--woodl:#a87a41;--stud:#d49a55;--studl:#7d5120;--bat:#e3b67c;--steel:#4b4a4c;--glass:#b9dfe8;--glassl:#357385;--brick:#8a7a6c;--pie:#f3e27c;--warn:#8a5a00;--okc:#256b3c;--dim:#24170c}
+@media(prefers-color-scheme:dark){:root{--bg:#19120c;--ink:#f7ecdf;--soft:#c4ae98;--head:#3a2412;--headink:#ffe3b6;--line:#4c3a2a;--fill:#251a11;--acc:#ff8a5c;--accink:#24100a;--wood:#b98d56;--woodl:#5f411e;--stud:#8d5f2c;--studl:#4a2f12;--bat:#a3753f;--steel:#66656a;--glass:#4d8595;--glassl:#bfe6ef;--brick:#6e6156;--pie:#8d7c2c;--warn:#ffc65c;--okc:#86d69c;--dim:#f7ecdf}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input:not([type=checkbox]),select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:var(--acc)}
+h1{font-size:22px;margin:0;line-height:1.1}h2{font-size:22px;line-height:1.2;margin:32px 0 10px}h3{font-size:17px;margin:18px 0 8px}h3 span{font-weight:400;color:var(--soft)}
+.note{color:var(--soft);margin:0 0 12px;max-width:70ch}
+header{background:var(--head);color:var(--headink);padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar h1{flex:1 0 auto}
+.bar select{flex:0 1 300px;width:auto;background:transparent;border-color:currentColor}.bar option{background:var(--bg);color:var(--ink)}
+#menu{position:relative}#menu summary{list-style:none;min-height:44px;padding:10px 14px;border:1px solid currentColor;border-radius:8px;cursor:pointer}#menu summary::-webkit-details-marker{display:none}
+#menu>div{position:absolute;right:0;top:50px;z-index:20;width:290px;max-width:calc(100vw - 32px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;box-shadow:0 10px 30px #0004}
+#menu>div button{text-align:left}#menu label{display:grid;gap:4px;font-size:14px}
+#top{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:4px 20px;margin-top:10px}
+#top span{display:block;font-size:14px}#top b{font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{border:0;border-radius:0;border-bottom:3px solid transparent;background:none;padding:12px 14px}nav button[aria-current=page]{border-color:var(--acc);font-weight:700}
+#badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;font-size:13px;line-height:20px;background:var(--warn);color:var(--bg)}#badge.err{background:var(--acc);color:var(--accink)}
+main{display:grid;grid-template-columns:400px minmax(0,1fr);align-items:start}
+#form{border-right:1px solid var(--line);background:var(--fill);height:100vh;overflow-y:auto;position:sticky;top:0;padding-bottom:40px}
+#form>details{border-bottom:1px solid var(--line)}#form>details>summary{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 16px;min-height:52px;cursor:pointer;list-style:none}
+#form summary::-webkit-details-marker{display:none}#form summary em{font-style:normal;font-size:14px;color:var(--soft);text-align:right}
+#form summary b::before{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 11px 2px 2px}#form details[open]>summary b::before{transform:rotate(45deg);margin-bottom:4px}
+.fields,fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.fields{padding:4px 16px 20px}
+fieldset{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;margin:0;padding:8px 12px 14px;background:var(--bg)}legend{font-weight:700;padding:0 6px}
+.fields h3,.wide,.check,.tools,.add,.fields .note{grid-column:1/-1;margin:0}.fields h3{margin-top:10px}
+.f{display:grid;gap:4px;align-content:start}.f>span:first-child{font-size:14px}.f small{font-size:13px;color:var(--soft);line-height:1.3}
+.num{position:relative;display:block}.num input{padding-right:50px;font-variant-numeric:tabular-nums}.num i{position:absolute;right:10px;top:12px;font-style:normal;font-size:14px;line-height:20px;color:var(--soft);pointer-events:none}
+.check{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+.tools{display:flex;gap:8px;justify-content:flex-end}.tools button{font-size:14px;padding:4px 10px}.add{border-style:dashed}
+#view{padding:4px 24px 48px}
+.pair,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+svg{display:block;max-width:100%;margin:0 auto}#iso{touch-action:pan-y;cursor:grab}
+.turn{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:10px}.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.views{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-end}.views figure{margin:0 auto}.views figcaption{text-align:center;font-size:14px;color:var(--soft)}.bn .note{margin-top:8px}
+svg rect,svg polygon,svg line,svg path,svg circle{stroke-width:var(--lw);stroke:none;fill:none}
+svg text{font-size:var(--fs);text-anchor:middle;fill:var(--dim);font-family:inherit}svg text.sm{font-size:calc(var(--fs)*.88)}
+svg .dim text,svg text.lab{paint-order:stroke;stroke:var(--bg);stroke-width:calc(var(--fs)*.3);stroke-linejoin:round}svg text.lab{stroke:var(--wood);fill:#1c1006}svg text.inv{fill:#fff}svg .mark+text.inv{fill:var(--accink)}
+svg .dl,svg .tick{stroke:var(--dim)}svg .tick{stroke-width:calc(var(--lw)*1.8)}svg .ext{stroke:var(--soft);stroke-width:calc(var(--lw)*.6)}
+svg .brick{fill:var(--brick)}svg .pie{fill:var(--pie)}svg .floor{fill:var(--fill);stroke:var(--woodl)}svg .gapo{fill:var(--bg);stroke:var(--brick)}
+svg .wood{fill:var(--wood);stroke:var(--woodl);stroke-width:calc(var(--lw)*.7)}svg .see{fill-opacity:.72}svg .under{fill:var(--stud)}
+svg .stud{fill:var(--stud);stroke:var(--studl);stroke-width:calc(var(--lw)*.7)}svg .batten{fill:var(--bat);stroke:var(--studl);stroke-width:calc(var(--lw)*.7)}
+svg .trap{fill:var(--wood);stroke:var(--woodl);opacity:.55}svg .thin{stroke:var(--woodl);opacity:.55}
+svg .stove{fill:var(--steel);stroke:var(--ink);stroke-width:calc(var(--lw)*.7)}svg .safe{stroke:var(--acc);stroke-dasharray:calc(var(--lw)*5) calc(var(--lw)*4)}
+svg .glass{fill:var(--glass);stroke:var(--glassl)}svg .handle{stroke:var(--glassl);stroke-width:calc(var(--lw)*3)}svg .screen{fill:#9b9a98;stroke:var(--steel);opacity:.85}
+svg .bare{fill:var(--fill)}svg .edge{stroke:var(--ink);stroke-width:calc(var(--lw)*1.6)}svg .ground{stroke:var(--ink);stroke-width:calc(var(--lw)*1.6)}
+svg .bench{fill:var(--stud);stroke:var(--studl)}svg .benchd{fill:var(--stud);opacity:.6}svg .mark{fill:var(--acc)}
+svg .wall3{fill:var(--wood);stroke:var(--woodl)}svg .dk{filter:brightness(.92)}svg .seam{stroke:var(--woodl);stroke-width:calc(var(--lw)*.5);opacity:.6}svg .ghost{stroke:var(--soft);stroke-dasharray:calc(var(--lw)*5) calc(var(--lw)*5)}
+svg .s1{filter:brightness(.72)}svg .s2{filter:brightness(.85)}
+.chk,.fact{display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.chk p{margin:0;flex:1}.chk b{flex:0 0 84px}.chk.err b{color:var(--acc)}.chk.warn b{color:var(--warn)}.chk.ok b{color:var(--okc)}.chk button,.fact button{flex:none;font-size:14px}
+.fact label{flex:1;display:flex;gap:12px;cursor:pointer}.cnt{font-size:16px;font-weight:400;color:var(--soft)}
+table{border-collapse:collapse;width:100%;max-width:640px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}th{font-weight:400;color:var(--soft)}th:first-child,td:first-child{text-align:left}.sum td{font-weight:700}
+.gr{margin:26px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.mat{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) 230px 110px;gap:4px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.mat .nm span,.mat .buy span{display:block;color:var(--soft);font-size:14px}.pr{display:grid;grid-template-columns:1fr 1.15fr;gap:6px;align-items:center}.pr button{font-size:14px}.cs{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.mat details{grid-column:1/-1}.mat summary{cursor:pointer;color:var(--acc);font-size:15px;padding:6px 0}.mat ul{margin:4px 0 12px;padding-left:20px}
+.cut{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;margin:5px 0;font-size:13px}.stick{display:flex;height:28px;border:1px solid var(--woodl)}.stick span{background:var(--wood);color:#1c1006;border-right:1px solid var(--woodl);display:flex;align-items:center;justify-content:center;overflow:hidden}.stick .w{color:var(--ink);background:repeating-linear-gradient(45deg,var(--line) 0 3px,var(--bg) 3px 7px);border:0}
+.total{display:grid;grid-template-columns:1fr auto;padding:16px;margin-top:20px;background:var(--head);color:var(--headink);align-items:baseline;border-radius:10px}.total b{font-size:28px}.total small{grid-column:1/-1;font-size:14px}
+.stop{border:2px solid var(--acc);border-radius:10px;padding:4px 16px 10px;margin-top:20px}.stop .chk:last-child{border:0}.stop h2{margin-top:12px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:30;width:max-content;max-width:90vw}
+#print{display:none}.mob{display:none!important}
+@media(max-width:1240px){.pair,.grid{grid-template-columns:minmax(0,1fr)}.mat{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cs{text-align:right}}
+@media(max-width:900px){
+main{display:block}#form{height:auto;position:static;border:0;overflow:visible}.mob{display:block!important}
+body[data-tab=data] #view,body:not([data-tab=data]) #form{display:none}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+nav{position:fixed;top:auto;bottom:0;left:0;right:0;padding:0 4px env(safe-area-inset-bottom);border:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr)}nav button{border:0;border-top:3px solid transparent;padding:10px 0;min-height:56px;font-size:14px;position:relative}
+#badge{position:absolute;top:2px;right:8px;margin:0}
+#view{padding:0 16px 24px}.bar h1{font-size:18px;flex:0 0 auto}.bar select{flex:1 1 90px}
+#top{grid-template-columns:repeat(3,auto);gap:4px 14px}#top b{font-size:18px}#top div:nth-child(4),#top div:nth-child(5){display:flex;gap:6px;align-items:baseline}#top div:nth-child(5){grid-column:2/4}#top div:nth-child(n+4) b{font-size:16px}
+.mat{grid-template-columns:minmax(0,1fr) auto}.mat .nm,.mat .buy{grid-column:1/-1}.pr{max-width:250px}.chk{flex-wrap:wrap}.chk p{flex:1 1 200px}.chk b{flex-basis:100%}.fact{align-items:flex-start}td,th{padding:8px 3px;font-size:14px}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--soft:#444;--line:#bbb;--fill:#faf6f0;--head:#fff;--headink:#000;--acc:#b9330f;--wood:#f3d6a6;--woodl:#a87a41;--stud:#d49a55;--studl:#7d5120;--bat:#e3b67c;--steel:#4b4a4c;--glass:#b9dfe8;--glassl:#357385;--brick:#8a7a6c;--pie:#f3e27c;--dim:#000}
+header,main,nav,#toast{display:none!important}#print{display:block;font-size:12px}body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}section,.mat,figure{break-inside:avoid}h2,h3{break-after:avoid}.mat{grid-template-columns:2fr 2fr 1fr 1fr}.mat .nm,.mat .buy{grid-column:auto}.pr{display:block}.pair,.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-tab="draw">
+<header>
+<div class="bar"><h1>Расчёт сауны</h1><select id="proj" aria-label="Проект"></select>
+<details id="menu"><summary>Меню</summary><div>
+<label>Название проекта<input id="pname" autocomplete="off"></label>
+<label>Валюта<select id="cur"><option>₽</option><option>₴</option><option>₸</option><option>Br</option><option>€</option><option>$</option><option>zł</option></select></label>
+<button type="button" data-act="new">Новый проект</button><button type="button" data-act="dup">Сделать копию</button><button type="button" data-act="print">Печать или PDF</button><button type="button" data-act="share">Отправить список материалов</button><button type="button" data-act="csv">Скачать таблицу для Excel</button><button type="button" data-act="save">Сохранить проект файлом</button><button type="button" data-act="load">Открыть проект из файла</button><button type="button" data-act="del">Удалить проект</button>
+</div></details></div>
+<div id="top"></div>
+</header>
+<main><form id="form" onsubmit="return false" aria-label="Размеры"></form>
+<div><nav aria-label="Разделы"><button type="button" class="mob" data-tab="data">Размеры</button><button type="button" data-tab="draw">Чертёж</button><button type="button" data-tab="mat">Материалы</button><button type="button" data-tab="check">Проверка<span id="badge" hidden></span></button></nav><div id="view"></div></div></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden></div>
+<div id="print"></div>
+<script id="calc">
+/* ===== РАСЧЁТ. Все длины в миллиметрах. Этот блок не трогает страницу, его можно запускать отдельно (test.js). ===== */
+const n = (v) => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+const sum = (a, f = (x) => x) => a.reduce((s, x) => s + f(x), 0);
+const EPS = 0.5;
+
+const newOpening = (o = {}) => ({ type: 'door', name: 'Дверь', wall: '3', x: '1200', sill: '0', w: '700', h: '1900', glass: false, price: '', ...o });
+const newBench = (o = {}) => ({ name: 'Лавка', wall: '1', full: true, x: '0', len: '1800', off: '0', depth: '600', top: '1050', dir: 'along', mount: 'wall', supStep: '500', legStep: '900', back: '0', skirt: '0', ...o });
+const newExtra = (o = {}) => ({ name: '', base: 'one', qty: '1', unit: 'шт', price: '', ...o });
+
+const defaults = () => ({
+  v: 1, name: 'Пример: сауна 2,4 × 2,0', cur: '₽',
+  room: { measured: 'rough', A: '2400', B: '2000', slope: false, H: '2300', H3: '2100', diag: '', floorT: '0' },
+  openings: [newOpening({ glass: true })],
+  lin: { wood: 'Липа', t: '14', full: '96', work: '88', stocks: '2000, 2200, 2500, 3000', reserve: '5', dir: 'v', w1: true, w2: true, w3: true, w4: true, ceil: true, areaBy: 'full' },
+  linC: { same: true, dir: 'b', wood: 'Липа', t: '14', full: '96', work: '88', stocks: '2000, 2500, 3000', reserve: '5' },
+  fr: { walls: true, ceil: true, w: '50', h: '50', hC: '50', step: '600', stocks: '3000, 6000', reserve: '5' },
+  bat: { on: true, w: '40', t: '20', step: '400', stocks: '3000', reserve: '5' },
+  ins: { plate: '50', pack: '6', reserve: '5', foil: true, overlap: '15', roll: '30', tape: '50' },
+  benches: [
+    newBench({ name: 'Верхний полок', back: '2' }),
+    newBench({ name: 'Нижняя лавка', off: '600', depth: '400', top: '600' }),
+  ],
+  bm: { wood: 'Абаш', w: '90', t: '26', gap: '10', side: '5', stocks: '1800, 2100, 2400', reserve: '5', fw: '40', fh: '70', fstocks: '3000', freserve: '5' },
+  stove: { on: true, kind: 'el', wall: '3', x: '150', off: '60', w: '420', d: '380', h: '700', gap: '100', kw: '10.5', screen: true, sw: '700', sh: '1200' },
+  floor: { type: 'tile', tw: '300', tl: '300', joint: '3', reserve: '10', glue: '5', bw: '120', bt: '27', stocks: '2000, 3000', trap: true, trL: '1100', trW: '700' },
+  trim: { plinth: false, cornice: true, stocks: '2000, 2500, 3000', corner: true, cstocks: '2500, 3000', casing: '1', kw: '70', kstocks: '2200, 3000', reserve: '5' },
+  fin: { lin: true, linRate: '12', linCoats: '1', bench: true, benchRate: '12', benchCoats: '2' },
+  cut: { kerf: '4' },
+  extras: [], prices: {}, ok: {},
+});
+
+const stocksOf = (s) => [...new Set(String(s ?? '').split(/[^\d.]+/).map(Number).filter((x) => x >= 200 && x <= 20000))].sort((a, b) => a - b);
+
+/* Прямоугольник или трапеция: ширина w, высота слева hl и справа hr, проёмы op [{x,y,w,h}] */
+const hAt = (p, x) => p.hl + (p.hr - p.hl) * Math.min(1, Math.max(0, x / p.w));
+function minus(a, b, holes) {
+  let out = [[a, b]];
+  for (const [c, d] of holes) out = out.flatMap(([x, y]) => (d <= x || c >= y ? [[x, y]] : [[x, c], [d, y]])).filter(([x, y]) => y - x > EPS);
+  return out;
+}
+/* vertical — детали стоят, иначе лежат. through=true: доска проходит мимо проёма целой, если проём срезает её не на всю ширину */
+function strips(p, positions, size, vertical, through) {
+  const res = [], top = Math.max(p.hl, p.hr), span = vertical ? p.w : top;
+  for (const a of positions) {
+    const b = Math.min(span, a + size);
+    const hit = (s, l) => (through ? s <= a + EPS && s + l >= b - EPS : s < b - EPS && s + l > a + EPS);
+    if (vertical) {
+      const t = through ? Math.max(hAt(p, a), hAt(p, b)) : Math.min(hAt(p, a), hAt(p, b));
+      for (const [y0, y1] of minus(0, t, p.op.filter((o) => hit(o.x, o.w)).map((o) => [o.y, o.y + o.h]))) res.push({ x: a, y: y0, w: b - a, h: y1 - y0, len: y1 - y0 });
+    } else {
+      const lim = through ? a + 0.01 : b - 0.01; let x0 = 0, x1 = p.w;
+      if (p.hl < lim && p.hr < lim) continue;
+      if (p.hl < lim || p.hr < lim) { const xc = (lim - p.hl) / (p.hr - p.hl) * p.w; if (p.hl < lim) x0 = xc; else x1 = xc; }
+      for (const [s, e] of minus(x0, x1, p.op.filter((o) => hit(o.y, o.h)).map((o) => [o.x, o.x + o.w]))) res.push({ x: s, y: a, w: e - s, h: b - a, len: e - s });
+    }
+  }
+  return res;
+}
+const rowPos = (span, pitch) => Array.from({ length: Math.ceil(span / pitch - 1e-6) }, (_, i) => i * pitch);
+const stepPos = (span, size, step) => { const k = Math.max(1, Math.ceil((span - size) / step - 1e-6)); return Array.from({ length: k + 1 }, (_, i) => Math.min(i * step, span - size)); };
+const areaOf = (p) => p.w * (p.hl + p.hr) / 2;
+const openArea = (p) => sum(p.op, (o) => o.w * o.h);
+
+/* Раскрой: какие заготовки купить и как распилить. Пробуем каждую длину отдельно и смесь длин, берём вариант с наименьшим метражом. */
+function cutStock(list, stocks, kerf) {
+  const max = stocks[stocks.length - 1], pcs = []; let joints = 0;
+  for (const raw of list) { let l = Math.ceil(raw - 0.01); if (l < 5) continue; while (l > max) { pcs.push(max); l -= max; joints++; } if (l >= 5) pcs.push(l); }
+  pcs.sort((a, b) => b - a);
+  const fill = (rest, L) => { let room = L + kerf; const took = [], left = []; for (const p of rest) if (p + kerf <= room + 0.01) { took.push(p); room -= p + kerf; } else left.push(p); return { L, took, left, waste: L - sum(took) - kerf * (took.length - 1) }; };
+  const run = (set) => {
+    let rest = pcs; const bins = [];
+    while (rest.length) {
+      let best = null;
+      for (const L of set) if (L >= rest[0]) { const f = fill(rest, L); if (!best || f.waste / L < best.waste / best.L - 1e-9) best = f; }
+      if (!best) return null; bins.push(best); rest = best.left;
+    }
+    return bins;
+  };
+  let bins = null;
+  for (const set of [stocks, ...stocks.map((s) => [s])]) { const b = run(set); if (b && (!bins || sum(b, (x) => x.L) < sum(bins, (x) => x.L))) bins = b; }
+  bins = bins || [];
+  const groups = new Map();
+  for (const b of bins) { const k = b.L + ':' + b.took.join('+'); const g = groups.get(k) || { L: b.L, took: b.took, waste: Math.max(0, b.waste), n: 0 }; g.n++; groups.set(k, g); }
+  return { pcs, joints, bins, groups: [...groups.values()].sort((a, b) => b.n - a.n || b.L - a.L), need: sum(pcs), total: sum(bins, (b) => b.L) };
+}
+
+/* Точка на плане для стены i: s — вдоль стены слева направо (если стоять внутри лицом к стене), d — от стены внутрь */
+const toPlan = (i, a, b, s, d) => [[s, d], [a - d, s], [a - s, b - d], [d, b - s]][i];
+function planRect(i, a, b, s, len, off, depth) {
+  const [x1, y1] = toPlan(i, a, b, s, off), [x2, y2] = toPlan(i, a, b, s + len, off + depth);
+  return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+}
+const hitRect = (p, q, g = 0) => p.x < q.x + q.w + g - EPS && q.x < p.x + p.w + g - EPS && p.y < q.y + q.h + g - EPS && q.y < p.y + p.h + g - EPS;
+/* Проекция прямоугольника плана на стену i: [начало вдоль стены, длина, расстояние от стены] */
+const onWall = (i, a, b, r) => [[r.x, r.w, r.y], [r.y, r.h, a - r.x - r.w], [a - r.x - r.w, r.w, b - r.y - r.h], [b - r.y - r.h, r.h, r.x]][i];
+
+const fmt = (x, d = 0) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('ru-RU', { maximumFractionDigits: d });
+const m2 = (x) => fmt(x / 1e6, 2) + ' м²', lm = (x) => fmt(x / 1000, 1) + ' м';
+
+function calculate(S) {
+  const checks = [], bad = (sec, t) => checks.push({ k: 'err', sec, t }), warn = (sec, t) => checks.push({ k: 'warn', sec, t }), good = (sec, t) => checks.push({ k: 'ok', sec, t });
+  const rm = S.room, A = n(rm.A), B = n(rm.B), H1 = n(rm.H), H3 = rm.slope ? n(rm.H3) : H1;
+  const need = (sec, v, lo, hi, t) => { if (!(v >= lo && v <= hi)) bad(sec, `${t}: нужно число от ${fmt(lo)} до ${fmt(hi)} мм, сейчас «${fmt(v)}».`); };
+  need('room', A, 600, 20000, 'Длина стен 1 и 3'); need('room', B, 600, 20000, 'Длина стен 2 и 4'); need('room', H1, 1200, 6000, 'Высота'); need('room', H3, 1200, 6000, 'Высота у стены 3');
+  const lin = S.lin, linC = S.linC.same ? S.lin : S.linC, fr = S.fr, bat = S.bat, bm = S.bm;
+  for (const [l, nm] of S.linC.same ? [[lin, 'Вагонка']] : [[lin, 'Вагонка стен'], [linC, 'Вагонка потолка']]) {
+    need('lin', n(l.work), 20, 1000, nm + ', рабочая ширина'); need('lin', n(l.full), n(l.work), 1100, nm + ', полная ширина'); need('lin', n(l.t), 5, 100, nm + ', толщина');
+    if (!stocksOf(l.stocks).length) bad('lin', nm + ': укажите длины досок в продаже, например 2000, 3000.');
+  }
+  if (fr.walls || fr.ceil) { need('fr', n(fr.w), 15, 300, 'Ширина бруска каркаса'); need('fr', n(fr.h), 15, 300, 'Глубина каркаса стен'); need('fr', n(fr.hC), 15, 300, 'Глубина каркаса потолка'); need('fr', n(fr.step), 200, 1500, 'Шаг каркаса'); need('fr', n(S.ins.plate), 10, 300, 'Толщина плиты утеплителя'); if (!stocksOf(fr.stocks).length) bad('fr', 'Брусок каркаса: укажите длины в продаже.'); }
+  if (bat.on) { need('fr', n(bat.w), 15, 200, 'Ширина рейки'); need('fr', n(bat.t), 5, 100, 'Толщина рейки'); need('fr', n(bat.step), 150, 1000, 'Шаг обрешётки'); if (!stocksOf(bat.stocks).length) bad('fr', 'Рейка: укажите длины в продаже.'); }
+  if (S.benches.length || S.floor.trap) { need('benches', n(bm.w), 20, 400, 'Ширина доски полка'); need('benches', n(bm.t), 10, 100, 'Толщина доски полка'); need('benches', n(bm.fw), 15, 200, 'Ширина бруса каркаса лавок'); need('benches', n(bm.fh), 15, 300, 'Высота бруса каркаса лавок'); if (!stocksOf(bm.stocks).length || !stocksOf(bm.fstocks).length) bad('benches', 'Полки: укажите длины доски и бруса в продаже.'); }
+  S.openings.forEach((o) => { need('openings', n(o.w), 100, 10000, `${o.name}: ширина`); need('openings', n(o.h), 100, 5000, `${o.name}: высота`); });
+  S.benches.forEach((b) => { need('benches', n(b.depth), 50, 4000, `${b.name}: глубина`); need('benches', n(b.top), 60, 3000, `${b.name}: высота`); need('benches', n(b.supStep), 150, 3000, `${b.name}: шаг опор`); need('benches', n(b.legStep), 200, 5000, `${b.name}: шаг ножек`); if (!b.full) need('benches', n(b.len), 100, 20000, `${b.name}: длина`); });
+  if (S.floor.type === 'tile') { need('floor', n(S.floor.tw), 20, 3000, 'Ширина плитки'); need('floor', n(S.floor.tl), 20, 3000, 'Длина плитки'); }
+  if (S.floor.type === 'board') { need('floor', n(S.floor.bw), 30, 1000, 'Ширина доски пола'); if (!stocksOf(S.floor.stocks).length) bad('floor', 'Доска пола: укажите длины в продаже.'); }
+  for (const [on, st, nm] of [[S.trim.plinth || S.trim.cornice, S.trim.stocks, 'Плинтус'], [S.trim.corner, S.trim.cstocks, 'Уголок'], [n(S.trim.casing), S.trim.kstocks, 'Наличник']]) if (on && !stocksOf(st).length) bad('trim', nm + ': укажите длины в продаже.');
+  if (checks.length) return { checks, fatal: true };
+
+  /* --- Пирог и чистовые размеры --- */
+  const clad = [lin.w1, lin.w2, lin.w3, lin.w4], batT = bat.on ? n(bat.t) : 0;
+  const tw = clad.map((c) => (c ? (fr.walls ? n(fr.h) : 0) + batT + n(lin.t) : 0));
+  const tc = lin.ceil ? (fr.ceil ? n(fr.hC) : 0) + batT + n(linC.t) : 0, tf = n(rm.floorT);
+  const rough = rm.measured === 'rough';
+  const RA = rough ? A : A + tw[1] + tw[3], RB = rough ? B : B + tw[0] + tw[2];
+  const a = RA - tw[1] - tw[3], b = RB - tw[0] - tw[2];
+  let r1, r3, h1, h3; // высоты: черновые и чистовые у стен 1 и 3
+  if (rough) { r1 = H1; r3 = H3; const at = (y) => r1 + (r3 - r1) * y / RB; h1 = at(tw[0]) - tc - tf; h3 = at(RB - tw[2]) - tc - tf; }
+  else { h1 = H1; h3 = H3; const k = (h3 - h1) / b; r1 = h1 - k * tw[0] + tc + tf; r3 = h3 + k * tw[2] + tc + tf; }
+  if (a < 400 || b < 400 || Math.min(h1, h3) < 1000) { bad('room', `После отделки остаётся ${fmt(a)} × ${fmt(b)} × ${fmt(Math.min(h1, h3))} мм. Проверьте размеры и толщину пирога.`); return { checks, fatal: true }; }
+
+  const mk = (w1, hl, hr) => ({ w: w1, hl, hr, op: [] });
+  const clean = [mk(a, h1, h1), mk(b, h1, h3), mk(a, h3, h3), mk(b, h3, h1)];
+  const rgh = [mk(RA, r1, r1), mk(RB, r1, r3), mk(RA, r3, r3), mk(RB, r3, r1)];
+  const leftT = [tw[3], tw[0], tw[1], tw[2]];
+  const openings = S.openings.map((o, id) => {
+    const i = n(o.wall) - 1, x0 = n(o.x), w = n(o.w), h = n(o.h), sill = o.type === 'door' ? 0 : n(o.sill);
+    const cx = rough ? x0 - leftT[i] : x0, cy = o.type === 'door' ? 0 : rough ? sill - tf : sill;
+    const top = rough ? sill + h - tf : sill + h, P = clean[i];
+    if (cx < -EPS || cx + w > P.w + EPS) bad('openings', `${o.name} не помещается на стене ${i + 1}: от ${fmt(cx)} до ${fmt(cx + w)} мм, а стена в чистоте ${fmt(P.w)} мм.`);
+    if (cy < -EPS || top > Math.min(hAt(P, cx), hAt(P, cx + w)) + EPS) bad('openings', `${o.name} не помещается по высоте: верх на ${fmt(top)} мм, потолок в чистоте ${fmt(Math.min(hAt(P, cx), hAt(P, cx + w)))} мм.`);
+    const c = { id, name: o.name, type: o.type, x: cx, y: cy, w, h: top - cy, wall: i };
+    P.op.forEach((q) => { if (hitRect(c, q)) bad('openings', `${o.name} и ${q.name} накладываются друг на друга.`); });
+    P.op.push(c); const ry = o.type === 'door' ? 0 : cy + tf; rgh[i].op.push({ ...c, x: cx + leftT[i], y: ry, h: top + tf - ry });
+    return { ...o, ...c, fullH: h };
+  });
+  if (checks.length) return { checks, fatal: true };
+
+  const slopeK = Math.hypot(b, h3 - h1) / b, ceilC = mk(a, b * slopeK, b * slopeK), ceilR = mk(RA, RB * slopeK, RB * slopeK);
+  const kerf = n(S.cut.kerf), items = [], products = [];
+  const wallArea = clean.map((p) => areaOf(p) - openArea(p));
+  const sWalls = sum(wallArea), sCeil = areaOf(ceilC), sFloor = a * b, volume = a * b * (h1 + h3) / 2;
+
+  /* --- Детали стен и потолка --- */
+  const lay = (cl, ro, on, frameOn, l, vertical, frDepth, isCeil) => {
+    const o = { clean: cl, rough: ro, on, vertical, lin: [], bat: [], fr: [], extraBat: [], extraFr: [] };
+    if (!on) return o;
+    const pitch = n(l.work), top = Math.max(cl.hl, cl.hr); o.pitch = pitch;
+    o.lin = strips(cl, rowPos(vertical ? cl.w : top, pitch), pitch, vertical, true);
+    const span = vertical ? cl.w : top; o.last = span - Math.floor(span / pitch + 1e-6) * pitch;
+    const topR = Math.max(ro.hl, ro.hr), slope = Math.abs(ro.hl - ro.hr) > EPS, hyp = Math.hypot(ro.w, ro.hl - ro.hr);
+    if (bat.on) {
+      o.bat = strips(ro, stepPos(vertical ? topR : ro.w, n(bat.w), n(bat.step)), n(bat.w), !vertical, false);
+      if (slope && vertical) o.extraBat.push(hyp);
+      for (const q of ro.op) o.extraBat.push(q.h, q.h, q.w, ...(q.y > 0 ? [q.w] : []));
+    }
+    if (frameOn) {
+      const fw = n(fr.w);
+      if (isCeil) o.fr = strips(ro, stepPos(ro.w <= ro.hl ? ro.hl : ro.w, fw, n(fr.step)), fw, ro.w > ro.hl, false);
+      else {
+        o.fr = strips(ro, stepPos(ro.w, fw, n(fr.step)), fw, true, false).map((s) => { const t = Math.min(hAt(ro, s.x), hAt(ro, s.x + s.w)); const y0 = s.y < 1 ? fw : s.y, y1 = s.y + s.h > t - 1 ? t - fw : s.y + s.h; return { ...s, y: y0, h: y1 - y0, len: y1 - y0 }; }).filter((s) => s.len > 5);
+        o.extraFr.push(hyp, ...minus(0, ro.w, ro.op.filter((q) => q.y < 1).map((q) => [q.x, q.x + q.w])).map(([s, e]) => e - s));
+        for (const q of ro.op) o.extraFr.push(q.h, q.h, q.w, ...(q.y > 0 ? [q.w] : []));
+      }
+    }
+    return o;
+  };
+  const walls = clean.map((c, i) => ({ ...lay(c, rgh[i], clad[i], fr.walls, lin, lin.dir === 'v'), i, area: wallArea[i], gross: areaOf(c), open: openArea(c), t: tw[i] }));
+  const ceil = { ...lay(ceilC, ceilR, lin.ceil, fr.ceil, linC, S.linC.dir === 'b', 0, true), area: sCeil, t: tc };
+
+  /* --- Материал из досок или бруса: раскрой, запас, единицы для цены --- */
+  const timber = (id, group, name, spec, lens, stocksText, reserve, width, thick, how, areaMode) => {
+    const st = stocksOf(stocksText), c = cutStock(lens, st, kerf); if (!c.pcs.length) return null;
+    const cnt = {}; c.bins.forEach((x) => { cnt[x.L] = (cnt[x.L] || 0) + 1; });
+    const spare = Math.ceil(c.bins.length * reserve / 100 - 1e-9);
+    if (spare) { const L = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p] || q - p)[0]; cnt[L] += spare; }
+    const pcs = sum(Object.values(cnt)), len = sum(Object.entries(cnt), ([L, k]) => L * k), units = {};
+    if (areaMode) units['м²'] = len * width / 1e6; units['м'] = len / 1000; if (st.length === 1) units['шт'] = pcs; units['м³'] = len * width * thick / 1e9;
+    const buy = Object.entries(cnt).map(([L, k]) => `${k} шт × ${fmt(+L)} мм`).join(' + ');
+    const it = { id, group, name, spec, buy, extra: `${lm(len)}${areaMode ? ', ' + fmt(units['м²'], 2) + ' м²' : ''}, ${fmt(units['м³'], 3)} м³`, units, cut: c, spare, how: [...how, `Деталей на распил: ${c.pcs.length} шт, вместе ${lm(c.need)}.`, `По раскрою с пропилом ${fmt(kerf)} мм: ${c.bins.length} шт (${lm(c.total)}), в обрезки уходит ${fmt(c.total ? (1 - c.need / c.total) * 100 : 0)} %.`, `Запас ${fmt(reserve)} % на брак и сучки: ещё ${spare} шт.`] };
+    items.push(it); products.push(it); return it;
+  };
+  const simple = (id, group, name, spec, buy, units, how, extra = '') => { const it = { id, group, name, spec, buy, extra, units, how }; items.push(it); return it; };
+
+  /* --- Вагонка --- */
+  const G1 = 'Обшивка', G2 = 'Каркас и утепление', G3 = 'Полки и лавки', G4 = 'Пол', G5 = 'Погонаж', G6 = 'Крепёж и пропитка', G7 = 'Проёмы и печь', G8 = 'Свои позиции и работа';
+  const wL = walls.flatMap((w) => w.lin.map((p) => p.len)), cL = ceil.lin.map((p) => p.len), same = S.linC.same;
+  const lw = (l) => (S.lin.areaBy === 'full' ? n(l.full) : n(l.work));
+  const linSpec = (l) => `${l.wood}, ${fmt(n(l.full))} × ${fmt(n(l.t))} мм, рабочая ${fmt(n(l.work))} мм`;
+  const wallHow = walls.filter((w) => w.on).map((w) => { const span = w.vertical ? w.clean.w : Math.max(w.clean.hl, w.clean.hr); return `Стена ${w.i + 1}: ${fmt(span)} ÷ ${fmt(w.pitch)} = ${Math.ceil(span / w.pitch - 1e-6)} рядов, с учётом проёмов ${w.lin.length} деталей.`; });
+  const cSpan = ceil.vertical ? ceilC.w : ceilC.hl, ceilHow = ceil.on ? [`Потолок: ${fmt(cSpan)} ÷ ${fmt(n(linC.work))} = ${ceil.lin.length} рядов по ${fmt(ceil.vertical ? ceilC.hl : ceilC.w)} мм.`] : [];
+  const areaHow = `Квадратные метры для цены взяты по ${S.lin.areaBy === 'full' ? 'полной' : 'рабочей'} ширине доски.`;
+  const i1 = same ? timber('lin', G1, 'Вагонка, стены и потолок', linSpec(lin), [...wL, ...cL], lin.stocks, n(lin.reserve), lw(lin), n(lin.t), [...wallHow, ...ceilHow, areaHow], true) : timber('lin', G1, 'Вагонка, стены', linSpec(lin), wL, lin.stocks, n(lin.reserve), lw(lin), n(lin.t), [...wallHow, areaHow], true);
+  const i2 = same ? null : timber('linC', G1, 'Вагонка, потолок', linSpec(linC), cL, linC.stocks, n(linC.reserve), lw(linC), n(linC.t), [...ceilHow, areaHow], true);
+  for (const it of [i1, i2]) if (it && it.cut.joints) warn('lin', `${it.name}: ${it.cut.joints} деталей длиннее самой длинной доски, их придётся стыковать. Добавьте доску длиннее или поменяйте направление.`);
+  [...walls.filter((w) => w.on).map((w) => ['Стена ' + (w.i + 1), w]), ...(ceil.on ? [['Потолок', ceil]] : [])].forEach(([t, w]) => { if (w.last > EPS && w.last < 30) warn('lin', `${t}: последняя доска выходит узкой, ${fmt(w.last)} мм. Подрежьте первую и последнюю поровну: примерно по ${fmt((w.last + w.pitch) / 2)} мм. Количество не изменится.`); });
+
+  /* --- Каркас, рейка, утеплитель, фольга --- */
+  const wf = walls.flatMap((w) => [...w.fr.map((p) => p.len), ...w.extraFr]), cf = ceil.fr.map((p) => p.len), sameBar = n(fr.h) === n(fr.hC);
+  const wfHow = [`Стойки через ${fmt(n(fr.step))} мм: ${sum(walls, (w) => w.fr.length)} деталей.`, 'Плюс нижняя и верхняя обвязка каждой стены и обрамление проёмов.'], cfHow = [`Потолок: ${ceil.fr.length} брусков через ${fmt(n(fr.step))} мм вдоль короткой стороны.`];
+  if (sameBar) timber('fr', G2, 'Брусок каркаса', `${fmt(n(fr.w))} × ${fmt(n(fr.h))} мм`, [...wf, ...cf], fr.stocks, n(fr.reserve), n(fr.w), n(fr.h), [...(wf.length ? wfHow : []), ...(cf.length ? cfHow : [])]);
+  else { timber('fr', G2, 'Брусок каркаса, стены', `${fmt(n(fr.w))} × ${fmt(n(fr.h))} мм`, wf, fr.stocks, n(fr.reserve), n(fr.w), n(fr.h), wfHow); timber('frC', G2, 'Брусок каркаса, потолок', `${fmt(n(fr.w))} × ${fmt(n(fr.hC))} мм`, cf, fr.stocks, n(fr.reserve), n(fr.w), n(fr.hC), cfHow); }
+  const bl = [...walls, ceil].flatMap((w) => [...w.bat.map((p) => p.len), ...w.extraBat]);
+  timber('bat', G2, 'Рейка обрешётки', `${fmt(n(bat.w))} × ${fmt(n(bat.t))} мм`, [...bl, ...(S.floor.trap ? trapBars() : [])], bat.stocks, n(bat.reserve), n(bat.w), n(bat.t), [`Рейка идёт поперёк вагонки через ${fmt(n(bat.step))} мм: ${sum([...walls, ceil], (w) => w.bat.length)} деталей.`, 'Плюс рейка вокруг проёмов' + (S.floor.trap ? ' и поперечины трапа.' : '.')]);
+  function trapBars() { const L = n(S.floor.trL), W = n(S.floor.trW); return L > 100 && W > 100 ? stepPos(L, n(bat.w) || 40, 400).map(() => W) : []; }
+
+  const netR = rgh.map((p) => areaOf(p) - openArea(p)), sR = sum(walls.filter((w) => w.on), (w) => netR[w.i]), sCR = ceil.on ? areaOf(ceilR) : 0;
+  const plate = n(S.ins.plate), kW = fr.walls ? Math.ceil(n(fr.h) / plate - 1e-6) : 0, kC = fr.ceil ? Math.ceil(n(fr.hC) / plate - 1e-6) : 0;
+  const insA = (sR * kW + sCR * kC) / 1e6, insQ = insA * (1 + n(S.ins.reserve) / 100);
+  if (insA > 0) {
+    const pk = n(S.ins.pack), packs = pk > 0 ? Math.ceil(insQ / pk - 1e-6) : 0;
+    simple('ins', G2, 'Утеплитель', `плита ${fmt(plate)} мм`, packs ? `${packs} уп по ${fmt(pk, 2)} м²` : `${fmt(insQ, 2)} м²`, { ...(packs ? { уп: packs } : {}), 'м²': packs ? packs * pk : insQ, 'м³': (packs ? packs * pk : insQ) * plate / 1000 }, [`Стены по голым размерам без проёмов: ${m2(sR)} × ${kW} сл.`, `Потолок: ${m2(sCR)} × ${kC} сл.`, `С запасом ${fmt(n(S.ins.reserve))} %: ${fmt(insQ, 2)} м².`]);
+    if ((kW && Math.abs(n(fr.h) / plate - kW) > 0.01) || (kC && Math.abs(n(fr.hC) / plate - kC) > 0.01)) warn('fr', 'Глубина каркаса не кратна толщине плиты утеплителя: плиту придётся поджимать или подрезать.');
+  }
+  if (S.ins.foil && sR + sCR > 0) {
+    const f = (sR + sCR) / 1e6 * (1 + n(S.ins.overlap) / 100), rl = n(S.ins.roll), k = rl > 0 ? Math.ceil(f / rl - 1e-6) : 0;
+    simple('foil', G2, 'Фольга (пароизоляция)', 'для парной', k ? `${k} рул по ${fmt(rl)} м²` : `${fmt(f, 1)} м²`, { ...(k ? { рул: k } : {}), 'м²': k ? k * rl : f }, [`Стены и потолок ${m2(sR + sCR)}, нахлёст ${fmt(n(S.ins.overlap))} %: ${fmt(f, 1)} м².`]);
+    const tp = f + 2 * (RA + RB) / 1000 + sum(rgh, (p) => p.hl) / 1000 + sum(openings, (o) => 2 * (o.w + o.h)) / 1000, tl = n(S.ins.tape), tk = tl > 0 ? Math.ceil(tp / tl - 1e-6) : 0;
+    simple('tape', G2, 'Скотч алюминиевый', '', tk ? `${tk} рул по ${fmt(tl)} м` : `${fmt(tp)} м`, { ...(tk ? { рул: tk } : {}), 'м': tk ? tk * tl : tp }, [`Оценка: около 1 м шва на 1 м² фольги, плюс углы, потолок и проёмы, вместе ${fmt(tp)} м.`]);
+  }
+
+  /* --- Полки --- */
+  const bw = n(bm.w), bt = n(bm.t), fw = n(bm.fw), fh = n(bm.fh), side = n(bm.side), wantGap = n(bm.gap), brd = [], bar = []; let bScrews = 0, bArea = 0;
+  const benches = S.benches.map((q, id) => {
+    const i = n(q.wall) - 1, WL = clean[i].w, L = q.full ? WL - 2 * side : n(q.len), s = q.full ? side : n(q.x), off = n(q.off), D = n(q.depth), top = n(q.top), along = q.dir === 'along';
+    const across = along ? D : L, cnt = Math.max(1, Math.round((across + wantGap) / (bw + wantGap))), gap = cnt > 1 ? (across - cnt * bw) / (cnt - 1) : 0, pl = along ? L : D;
+    const boards = Array.from({ length: cnt }, (_, k) => k * (bw + gap)), pcsB = boards.map(() => pl), pcsF = [];
+    const long = along ? [0, D - fw] : stepPos(D, fw, n(q.supStep)), cross = stepPos(L, fw, along ? n(q.supStep) : n(q.legStep));
+    long.forEach(() => pcsF.push(L)); const cl = D - 2 * fw; if (cl > 5) cross.forEach(() => pcsF.push(cl));
+    const legH = top - bt - fh, legs = q.mount === 'hang' ? [] : stepPos(L, fw, n(q.legStep)), rows = q.mount === 'legs' ? 2 : q.mount === 'wall' ? 1 : 0;
+    if (legH > 5) for (let k = 0; k < rows * legs.length; k++) pcsF.push(legH);
+    if (q.mount === 'legs' && cl > 5 && legH > 150) legs.forEach(() => pcsF.push(cl));
+    if (q.mount === 'hang') pcsF.push(D, D);
+    const back = Math.max(0, Math.min(10, Math.floor(n(q.back)))), skirt = Math.max(0, Math.min(20, Math.floor(n(q.skirt)))), hold = stepPos(L, fw, 800).length;
+    for (let k = 0; k < back + skirt; k++) pcsB.push(L);
+    if (back) for (let k = 0; k < hold; k++) pcsF.push(back * (bw + wantGap));
+    if (skirt && q.mount === 'hang') for (let k = 0; k < hold; k++) pcsF.push(skirt * (bw + wantGap));
+    const sup = along ? cross.length : long.length, scr = cnt * sup * 2 + (back + skirt) * hold * 2 + cross.length * 4 + rows * legs.length * 4 + (q.mount === 'legs' ? legs.length * 4 : 0);
+    bScrews += scr; brd.push(...pcsB); bar.push(...pcsF); bArea += sum(pcsB, (x) => x * 2 * (bw + bt)) + sum(pcsF, (x) => x * 2 * (fw + fh));
+    const r = planRect(i, a, b, s, L, off, D), ch = Math.min(...[r.y, r.y + r.h].map((y) => h1 + (h3 - h1) * y / b));
+    const o = { ...q, id, i, L, s, off, D, top, along, cnt, gap, boards, long, cross, legs, rows, legH, back, skirt, rect: r, pcsB, pcsF, ceilGap: ch - top, scr };
+    if (r.x < -EPS || r.y < -EPS || r.x + r.w > a + EPS || r.y + r.h > b + EPS) bad('benches', `${q.name} выходит за стены: по стене ${i + 1} доступно ${fmt(WL)} мм, лавка занимает до ${fmt(s + L)} мм; от стены до ${fmt(off + D)} мм из ${fmt(i % 2 ? a : b)}.`);
+    if (cnt > 1 && (gap < 3 || gap > 25)) warn('benches', `${q.name}: ${cnt} досок по ${fmt(bw)} мм дают щель ${fmt(gap, 1)} мм вместо ${fmt(wantGap)}. Удобная ширина: ${fmt(cnt * bw + (cnt - 1) * wantGap)} мм.`);
+    if (cnt === 1 && Math.abs(across - bw) > 25) warn('benches', `${q.name}: помещается одна доска ${fmt(bw)} мм, а нужно закрыть ${fmt(across)} мм.`);
+    if (ch - top < 900) warn('benches', `${q.name}: до потолка ${fmt(ch - top)} мм, сидеть будет тесно. Обычно оставляют 1000–1200 мм.`);
+    if (along && n(q.supStep) > bt * 23) warn('benches', `${q.name}: опоры через ${fmt(n(q.supStep))} мм для доски ${fmt(bt)} мм редковато, доска может пружинить.`);
+    if (Math.max(...pcsB) > stocksOf(bm.stocks).at(-1)) warn('benches', `${q.name}: доска ${fmt(Math.max(...pcsB))} мм длиннее той, что в продаже (${fmt(stocksOf(bm.stocks).at(-1))} мм), будет стык. Стык должен лечь на опору.`);
+    if (legH <= 5 && q.mount !== 'hang') warn('benches', `${q.name}: при высоте ${fmt(top)} мм на ножки не остаётся места, они не посчитаны.`);
+    openings.forEach((d) => { const [ws, wl, dist] = onWall(d.wall, a, b, r); if (dist < 50 && ws < d.x + d.w - EPS && ws + wl > d.x + EPS && top > d.y + EPS) warn('benches', `${q.name} перекрывает проём «${d.name}».`); });
+    return o;
+  });
+  benches.forEach((p, k) => benches.slice(k + 1).forEach((q) => { if (hitRect(p.rect, q.rect) && Math.abs(p.top - q.top) < 150) bad('benches', `${p.name} и ${q.name} занимают одно место на близкой высоте.`); }));
+  const topB = benches.slice().sort((p, q) => q.top - p.top)[0];
+  if (topB && topB.ceilGap >= 900) (topB.ceilGap <= 1250 ? good : warn)('benches', `От верхнего полка до потолка ${fmt(topB.ceilGap)} мм${topB.ceilGap <= 1250 ? ', это удобная высота.' : ': жар останется выше сидящих, обычно оставляют 1000–1200 мм.'}`);
+
+  const trapL = n(S.floor.trL), trapW = n(S.floor.trW), trapOn = S.floor.trap && trapL > 100 && trapW > 100, trapN = trapOn ? Math.max(1, Math.round((trapW + wantGap) / (bw + wantGap))) : 0;
+  for (let k = 0; k < trapN; k++) brd.push(trapL);
+  if (trapOn && !bat.on) warn('floor', 'Трап: поперечины считаются из рейки обрешётки, а обрешётка выключена. Проверьте размеры рейки.');
+  timber('bench', G3, 'Доска для полков', `${bm.wood}, ${fmt(bw)} × ${fmt(bt)} мм`, brd, bm.stocks, n(bm.reserve), bw, bt, [...benches.map((q) => `${q.name}: настил ${q.cnt} × ${fmt(q.along ? q.L : q.D)} мм, щель ${fmt(q.gap, 1)} мм${q.back ? `, спинка ${q.back} × ${fmt(q.L)}` : ''}${q.skirt ? `, фасад ${q.skirt} × ${fmt(q.L)}` : ''}.`), ...(trapN ? [`Трап на пол: ${trapN} × ${fmt(trapL)} мм.`] : [])], true);
+  timber('bframe', G3, 'Брус каркаса полков', `${fmt(fw)} × ${fmt(fh)} мм`, bar, bm.fstocks, n(bm.freserve), fw, fh, benches.map((q) => `${q.name}: продольных ${q.long.length} × ${fmt(q.L)}, поперечин ${q.cross.length} × ${fmt(Math.max(0, q.D - 2 * fw))}${q.legH > 5 && q.rows ? `, ножек ${q.rows * q.legs.length} × ${fmt(q.legH)}` : ''}.`));
+
+  /* --- Печь --- */
+  let stove = null; const st = S.stove, glass = sum(openings.filter((o) => o.glass), (o) => o.w * o.h) / 1e6, bare = sum(walls.filter((w) => !w.on), (w) => w.area) / 1e6;
+  const vEff = volume / 1e9 + 1.2 * (glass + bare), kwNeed = Math.max(1, Math.ceil(vEff * 2 - 0.01) / 2);
+  if (st.on) {
+    const i = n(st.wall) - 1, w = n(st.w), d = n(st.d), r = planRect(i, a, b, n(st.x), w, n(st.off), d), g = n(st.gap), sw = n(st.sw), sh = n(st.sh);
+    stove = { i, rect: r, w, d, h: n(st.h), gap: g, s: n(st.x), screen: st.screen && sw > 0 && sh > 0, sw, sh };
+    if (r.x < -EPS || r.y < -EPS || r.x + r.w > a + EPS || r.y + r.h > b + EPS) bad('stove', 'Печь не помещается: проверьте отступы и размеры.');
+    benches.forEach((q) => { if (hitRect(q.rect, r)) bad('stove', `Печь стоит на месте лавки «${q.name}».`); else if (hitRect(q.rect, r, g)) bad('stove', `От печи до «${q.name}» меньше ${fmt(g)} мм.`); });
+    openings.forEach((o) => { const [s0, l0, dist] = onWall(o.wall, a, b, r); if (o.type === 'door' && dist < 300 && s0 < o.x + o.w && s0 + l0 > o.x) warn('stove', `Печь стоит на проходе у проёма «${o.name}».`); });
+    if (st.kind === 'el') { const k = n(st.kw); if (k && (k < kwNeed * 0.9 || k > kwNeed * 1.6)) warn('stove', `Печь ${fmt(k, 1)} кВт, а по объёму нужно около ${fmt(kwNeed, 1)} кВт.`); else if (k) good('stove', `Мощность печи ${fmt(k, 1)} кВт подходит: по объёму нужно около ${fmt(kwNeed, 1)} кВт.`); }
+    simple('stove', G7, st.kind === 'el' ? 'Печь электрическая' : 'Печь дровяная', st.kind === 'el' ? `${fmt(n(st.kw), 1)} кВт` : '', '1 шт', { шт: 1 }, [`Объём ${fmt(volume / 1e9, 2)} м³, стекло и голые стены добавляют ${fmt(1.2 * (glass + bare), 2)} м³. Примерно 1 кВт на 1 м³: ${fmt(kwNeed, 1)} кВт. Точную модель сверьте с таблицей производителя.`]);
+    if (stove.screen) simple('screen', G7, 'Защитный экран у печи', `${fmt(sw)} × ${fmt(sh)} мм`, m2(sw * sh), { 'м²': sw * sh / 1e6, шт: 1 }, ['Ширина × высота. Вагонка под экраном из расчёта не вычтена.']);
+  }
+
+  /* --- Пол --- */
+  const F = S.floor; let trapRect = null;
+  if (F.type === 'tile') {
+    const W = n(F.tw), L = n(F.tl), j = n(F.joint), net = Math.min(Math.ceil((a + j) / (W + j) - 1e-6) * Math.ceil((b + j) / (L + j) - 1e-6), Math.ceil((a + j) / (L + j) - 1e-6) * Math.ceil((b + j) / (W + j) - 1e-6)), k = Math.ceil(net * (1 + n(F.reserve) / 100) - 1e-9);
+    simple('tile', G4, 'Плитка на пол', `${fmt(W)} × ${fmt(L)} мм`, `${k} шт`, { 'м²': k * W * L / 1e6, шт: k }, [`Пол ${fmt(a)} × ${fmt(b)} мм = ${m2(sFloor)}. Целых и подрезанных плиток ${net}, с запасом ${fmt(n(F.reserve))} %: ${k}.`], fmt(k * W * L / 1e6, 2) + ' м²');
+    const kg = sFloor / 1e6 * n(F.glue); if (kg > 0) simple('glue', G4, 'Клей для плитки', 'мешки 25 кг', `${Math.ceil(kg / 25)} меш`, { меш: Math.ceil(kg / 25), кг: Math.ceil(kg / 25) * 25 }, [`${m2(sFloor)} × ${fmt(n(F.glue), 1)} кг/м² = ${fmt(kg, 1)} кг.`]);
+  }
+  if (F.type === 'board') timber('fboard', G4, 'Доска пола', `${fmt(n(F.bw))} × ${fmt(n(F.bt))} мм`, rowPos(Math.min(a, b), n(F.bw)).map(() => Math.max(a, b)), F.stocks, n(F.reserve), n(F.bw), n(F.bt), [`Доски вдоль длинной стороны: ${fmt(Math.min(a, b))} ÷ ${fmt(n(F.bw))} = ${Math.ceil(Math.min(a, b) / n(F.bw) - 1e-6)} рядов по ${fmt(Math.max(a, b))} мм.`], true);
+
+  /* --- Погонаж --- */
+  const T = S.trim, res = n(T.reserve);
+  const doorsOn = (i) => clean[i].op.filter((o) => o.y < 1).map((o) => [o.x, o.x + o.w]);
+  const pl = T.plinth ? clean.flatMap((p, i) => minus(0, p.w, doorsOn(i)).map(([s, e]) => e - s)) : [], co = T.cornice ? clean.map((p) => Math.hypot(p.w, p.hl - p.hr)) : [];
+  timber('plinth', G5, 'Плинтус, галтель', [pl.length && 'по полу', co.length && 'по потолку'].filter(Boolean).join(', '), [...pl, ...co], T.stocks, res, 40, 15, [...(pl.length ? [`По полу без дверей: ${lm(sum(pl))}.`] : []), ...(co.length ? [`По потолку: ${lm(sum(co))}.`] : [])]);
+  timber('corner', G5, 'Уголок в углы', '4 внутренних угла', T.corner ? clean.map((p) => p.hl) : [], T.cstocks, res, 30, 30, ['По одной детали на высоту каждого угла.']);
+  const sides = n(T.casing), kwd = n(T.kw), kas = sides ? openings.flatMap((o) => Array.from({ length: sides }, () => [o.h + kwd, o.h + kwd, o.w + 2 * kwd, ...(o.y > 0 ? [o.w + 2 * kwd] : [])]).flat()) : [];
+  timber('casing', G5, 'Наличник', `ширина ${fmt(kwd)} мм`, kas, T.kstocks, res, kwd, 15, [`Проёмов ${openings.length}, сторон ${sides}. К длинам добавлена ширина наличника на запил углов.`]);
+
+  /* --- Крепёж и пропитка --- */
+  const cnt = (id, name, spec, q, how) => { const k = Math.ceil(q * 1.1 / 10) * 10; if (q > 0) simple(id, G6, name, spec, `${fmt(k)} шт`, { шт: k, '100 шт': k / 100 }, [how, 'Добавлено 10 % и округлено до десятка.']); };
+  const allLin = [...walls.flatMap((w) => w.lin), ...ceil.lin];
+  cnt('clips', 'Кляймеры или гвозди для вагонки', '', sum(allLin, (p) => Math.ceil(p.len / (bat.on ? n(bat.step) : 400)) + 1), 'По одному на каждое пересечение доски с рейкой.');
+  cnt('sfr', 'Крепёж каркаса к стенам и потолку', '', sum([...wf, ...cf], (l) => Math.max(2, Math.ceil(l / 500) + 1)), 'Точка крепления через каждые 500 мм бруска, минимум 2 на деталь.');
+  cnt('sbat', 'Саморезы для рейки', '', sum(bl, (l) => Math.max(2, Math.ceil(l / (fr.walls || fr.ceil ? n(fr.step) : 500)) + 1)), 'По одному на каждое пересечение рейки с каркасом.');
+  cnt('sbench', 'Саморезы для полков', 'нержавейка', bScrews + trapN * (trapOn ? trapBars().length * 2 : 0), 'По 2 на каждое пересечение доски с опорой, по 4 на узел каркаса.');
+  const fin = S.fin, oil = (id, name, m, rate, coats) => { const l = m / 1e6 * coats / rate; if (l > 0 && Number.isFinite(l)) { const q = Math.ceil(l * 4 - 1e-6) / 4; simple(id, G6, name, '', `${fmt(q, 2)} л`, { л: q }, [`${m2(m)} × ${fmt(coats)} сл ÷ ${fmt(rate, 1)} м²/л = ${fmt(l, 2)} л, округлено до 0,25 л.`]); } };
+  if (fin.lin) oil('oilL', 'Пропитка для стен и потолка', sum(walls.filter((w) => w.on), (w) => w.area) + (ceil.on ? sCeil : 0), n(fin.linRate), n(fin.linCoats));
+  if (fin.bench) oil('oilB', 'Масло для полков', bArea + trapN * trapL * 2 * (bw + bt), n(fin.benchRate), n(fin.benchCoats));
+
+  /* --- Проёмы и свои позиции: цена вводится в данных --- */
+  openings.forEach((o) => { items.push({ id: 'op' + o.id, group: G7, name: o.name, spec: `${fmt(o.w)} × ${fmt(o.fullH)} мм`, buy: '1 шт', extra: '', units: { шт: 1 }, how: [], fixed: { v: n(o.price), u: 'шт' }, sec: 'openings' }); });
+  const bases = { one: 1, walls: sWalls / 1e6, ceil: sCeil / 1e6, both: (sWalls + sCeil) / 1e6, floor: sFloor / 1e6, vol: volume / 1e9, bench: sum(benches, (q) => q.L * q.D) / 1e6 };
+  S.extras.forEach((x, k) => { const q = n(x.qty) * (bases[x.base] ?? 1), u = x.base === 'one' ? x.unit || 'шт' : x.base === 'vol' ? 'м³' : 'м²'; items.push({ id: 'ex' + k, group: G8, name: x.name || 'Без названия', spec: '', buy: `${fmt(q, 2)} ${u}`, extra: '', units: { [u]: q }, how: [], fixed: { v: n(x.price), u }, sec: 'extras' }); });
+
+  /* --- Цены --- */
+  for (const it of items) {
+    const p = it.fixed || { v: n(S.prices[it.id]?.v), u: S.prices[it.id]?.u }; it.unit = it.units[p.u] !== undefined ? p.u : Object.keys(it.units)[0]; it.price = p.v; it.cost = p.v * it.units[it.unit];
+  }
+  const cost = sum(items, (i) => i.cost), noPrice = items.filter((i) => !(i.price > 0));
+
+  /* --- Общие проверки --- */
+  const dg = n(rm.diag); if (dg) { const e = Math.hypot(A, B), d = Math.abs(e - dg); (d <= 10 ? good : warn)('room', d <= 10 ? `Диагональ сходится: по расчёту ${fmt(e)} мм, у вас ${fmt(dg)} мм. Углы прямые.` : `Диагональ не сходится на ${fmt(d)} мм: при прямых углах было бы ${fmt(e)} мм. Перемерьте; если углы косые, вводите меньшие размеры, а доску берите с запасом 10 %.`); }
+  const hm = (h1 + h3) / 2; if (hm < 1950 || hm > 2500) warn('room', `Высота в чистоте ${fmt(hm)} мм. Для сауны обычно делают 2000–2400 мм.`);
+  if (fr.walls && n(fr.step) - n(fr.w) > 620) warn('fr', `Между стойками ${fmt(n(fr.step) - n(fr.w))} мм, а плита утеплителя обычно 600 мм: останутся щели.`);
+  if (i1) { // независимая сверка раскладки по площади
+    const s = (sum(walls.filter((w) => w.on), (w) => w.area) + (same && ceil.on ? sCeil : 0)) / n(lin.work), k = (i1.cut.need / s - 1) * 100;
+    (k > 25 || k < -0.5 ? warn : good)('lin', `Сверка вагонки двумя способами: по площади ${lm(s)}, по раскладке досок ${lm(i1.cut.need)}. Разница ${fmt(k, 1)} % уходит на подрезку у краёв и проёмов.`);
+  }
+  if (noPrice.length) warn('prices', `Без цены ${noPrice.length} из ${items.length} позиций, поэтому смета неполная.`);
+  if (!checks.some((c) => c.k === 'err')) good('room', 'Всё помещается: проёмы, полки и печь не выходят за стены и не пересекаются.');
+  if (trapOn) trapRect = { w: trapL, h: trapW, n: trapN };
+  return { checks, a, b, h1, h3, RA, RB, r1, r3, tw, tc, tf, walls, ceil, benches, stove, openings, items, products, cost, noPrice, sWalls, sCeil, sFloor, volume, kwNeed, trap: trapRect, bw, bt, fw, fh };
+}
+</script>
+<script>
+/* ===== СТРАНИЦА ===== */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const get = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
+const set = (o, p, v) => { const k = p.split('.'), l = k.pop(); k.reduce((x, i) => (x[i] ??= {}), o)[l] = v; };
+
+/* --- Хранилище: несколько проектов на устройстве --- */
+const KEY = 'sauna-calc-v1';
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+const merge = (d, s) => { const o = { ...d }; if (isObj(s)) for (const k in s) { if (k === '__proto__') continue; if (isObj(d[k])) o[k] = merge(d[k], s[k]); else if (Array.isArray(d[k])) { if (Array.isArray(s[k])) o[k] = s[k]; } else if (!isObj(s[k]) && !Array.isArray(s[k])) o[k] = s[k]; else if (d[k] === undefined && isObj(s[k])) o[k] = s[k]; } return o; };
+const normal = (s) => { const o = merge(defaults(), s); const L = (a, f) => (Array.isArray(a) ? a : []).filter(isObj).map((x) => merge(f(), x)); o.openings = L(o.openings, newOpening); o.benches = L(o.benches, newBench); o.extras = L(o.extras, newExtra); for (const x of [...o.openings, ...o.benches, o.stove]) if (!/^[1-4]$/.test(x.wall)) x.wall = '1'; return o; };
+let db = { cur: 0, list: [] }, saveFailed = false;
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d?.list?.length) db = { cur: Math.min(d.cur | 0, d.list.length - 1), list: d.list.map(normal) }; } catch { /* хранилище недоступно */ }
+if (!db.list.length) db.list.push(normal({}));
+let S = db.list[db.cur], R;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); saveFailed = false; } catch { if (!saveFailed) toast('Не удаётся сохранить на устройстве. Сохраните проект файлом.'); saveFailed = true; } };
+
+/* --- Описание формы. [путь, подпись, тип или единица, подсказка, условие] --- */
+const WALLS = [['1', 'Стена 1 (верхняя на плане)'], ['2', 'Стена 2 (правая)'], ['3', 'Стена 3 (нижняя)'], ['4', 'Стена 4 (левая)']];
+const WOOD = ['Липа', 'Осина', 'Ольха', 'Абаш', 'Кедр', 'Термолипа', 'Термоосина', 'Термоабаш', 'Другое'].map((x) => [x, x]);
+const mm = 'мм', on = 'check', LEN = 'text';
+const FORM = [
+  ['room', 'Помещение', () => [
+    ['room.measured', 'Как сняты размеры', [['rough', 'По голым стенам, до отделки'], ['clean', 'В чистоте, после отделки']], 'От этого зависит, вычитать ли толщину каркаса, рейки и вагонки.'],
+    ['room.A', 'Длина (стены 1 и 3)', mm], ['room.B', 'Ширина (стены 2 и 4)', mm],
+    ['room.H', S.room.slope ? 'Высота у стены 1' : 'Высота', mm], S.room.slope && ['room.H3', 'Высота у стены 3', mm],
+    ['room.slope', 'Потолок наклонный', on],
+    ['room.diag', 'Диагональ пола', mm, 'Необязательно. Проверит, прямые ли углы.'],
+    S.room.measured === 'rough' && ['room.floorT', 'Толщина будущего пола', mm, 'Стяжка с плиткой или доской. 0, если пол готов.'],
+  ]],
+  ['openings', 'Двери и окна', () => list('openings', 'Добавить проём', newOpening, (o, p) => [
+    [p + 'name', 'Название', LEN], [p + 'type', 'Тип', [['door', 'Дверь, от пола'], ['window', 'Окно']]],
+    [p + 'wall', 'Где', WALLS], [p + 'x', 'Отступ от левого угла', mm, 'Стоя внутри лицом к стене.'],
+    [p + 'w', 'Ширина', mm], [p + 'h', 'Высота', mm], o.type === 'window' && [p + 'sill', 'Высота от пола до низа', mm],
+    [p + 'price', 'Цена за штуку', S.cur], [p + 'glass', 'Стеклянная', on],
+  ])],
+  ['lin', 'Вагонка: стены и потолок', () => [
+    ['h', 'Что обшивать'], ['lin.w1', 'Стена 1', on], ['lin.w2', 'Стена 2', on], ['lin.w3', 'Стена 3', on], ['lin.w4', 'Стена 4', on], ['lin.ceil', 'Потолок', on], ['linC.same', 'На потолок та же вагонка', on],
+    ['h', S.linC.same ? 'Вагонка' : 'Вагонка на стены'], ...board('lin'), ['lin.dir', 'Доски на стенах', [['v', 'Стоят (вертикально)'], ['h', 'Лежат (горизонтально)']]],
+    ...(S.linC.same ? [] : [['h', 'Вагонка на потолок'], ...board('linC')]),
+    ['linC.dir', 'Доски на потолке', [['b', 'Вдоль стен 2 и 4'], ['a', 'Вдоль стен 1 и 3']]],
+    ['lin.areaBy', 'Магазин считает м² по', [['full', 'полной ширине'], ['work', 'рабочей ширине']], 'Спросите у продавца: разница в цене до 10 %.'],
+  ]],
+  ['fr', 'Каркас и утепление', () => [
+    ['fr.walls', 'Каркас с утеплителем на стенах', on], ['fr.ceil', 'Каркас с утеплителем на потолке', on],
+    ...(S.fr.walls || S.fr.ceil ? [['fr.w', 'Ширина бруска', mm], ['fr.h', 'Глубина на стенах', mm, 'Равна толщине утеплителя.'], ['fr.hC', 'Глубина на потолке', mm], ['fr.step', 'Шаг между осями', mm], ['fr.stocks', 'Длины бруска в продаже, мм', LEN], ['fr.reserve', 'Запас', '%'],
+      ['h', 'Утеплитель'], ['ins.plate', 'Толщина плиты', mm], ['ins.pack', 'В упаковке', 'м²'], ['ins.reserve', 'Запас', '%']] : []),
+    ['h', 'Рейка под вагонку'], ['bat.on', 'Обрешётка с воздушным зазором', on],
+    ...(S.bat.on ? [['bat.w', 'Ширина рейки', mm], ['bat.t', 'Толщина (зазор)', mm], ['bat.step', 'Шаг', mm], ['bat.stocks', 'Длины в продаже, мм', LEN], ['bat.reserve', 'Запас', '%']] : []),
+    ['h', 'Фольга'], ['ins.foil', 'Считать фольгу и скотч', on], ...(S.ins.foil ? [['ins.overlap', 'На нахлёст', '%'], ['ins.roll', 'В рулоне фольги', 'м²'], ['ins.tape', 'В рулоне скотча', 'м']] : []),
+  ]],
+  ['benches', 'Полки и лавки', () => [
+    ...list('benches', 'Добавить лавку', newBench, (o, p) => [
+      [p + 'name', 'Название', LEN], [p + 'wall', 'У какой стены', WALLS], [p + 'full', 'Во всю длину стены', on],
+      ...(o.full ? [] : [[p + 'len', 'Длина', mm], [p + 'x', 'Отступ от левого угла', mm]]),
+      [p + 'depth', 'Глубина', mm, 'Сидеть от 400, лежать от 600.'], [p + 'top', 'Высота верха от пола', mm], [p + 'off', 'Отступ от стены', mm, 'Для нижней лавки: глубина верхней.'],
+      [p + 'dir', 'Доски настила', [['along', 'Вдоль лавки'], ['cross', 'Поперёк лавки']]], [p + 'mount', 'Крепление', [['wall', 'Сзади к стене, спереди ножки'], ['legs', 'На ножках со всех сторон'], ['hang', 'Концами на стены, без ножек']]],
+      [p + 'supStep', 'Шаг опор под доской', mm], o.mount !== 'hang' && [p + 'legStep', 'Шаг ножек', mm],
+      [p + 'back', 'Досок в спинке', 'шт'], [p + 'skirt', 'Досок на фасаде под лавкой', 'шт'],
+    ]),
+    ['h', 'Доска для полков'], ['bm.wood', 'Порода', WOOD], ['bm.w', 'Ширина доски', mm], ['bm.t', 'Толщина доски', mm], ['bm.gap', 'Щель между досками', mm], ['bm.side', 'Зазор до стен по краям', mm], ['bm.stocks', 'Длины доски в продаже, мм', LEN], ['bm.reserve', 'Запас', '%'],
+    ['h', 'Брус каркаса лавок'], ['bm.fw', 'Ширина', mm], ['bm.fh', 'Высота', mm], ['bm.fstocks', 'Длины бруса в продаже, мм', LEN], ['bm.freserve', 'Запас', '%'],
+  ]],
+  ['stove', 'Печь', () => [
+    ['stove.on', 'Печь в этом помещении', on], ...(S.stove.on ? [['stove.kind', 'Тип', [['el', 'Электрическая'], ['wood', 'Дровяная']]], S.stove.kind === 'el' && ['stove.kw', 'Мощность', 'кВт'], ['stove.wall', 'У какой стены', WALLS],
+      ['stove.x', 'Отступ от левого угла', mm], ['stove.off', 'Отступ от стены', mm], ['stove.w', 'Ширина', mm], ['stove.d', 'Глубина', mm], ['stove.h', 'Высота', mm], ['stove.gap', 'Безопасное расстояние до дерева', mm, 'Возьмите из паспорта печи.'],
+      ['stove.screen', 'Защитный экран на стене', on], ...(S.stove.screen ? [['stove.sw', 'Ширина экрана', mm], ['stove.sh', 'Высота экрана', mm]] : [])] : []),
+  ]],
+  ['floor', 'Пол', () => [
+    ['floor.type', 'Покрытие', [['none', 'Не считать'], ['tile', 'Плитка'], ['board', 'Доска']]],
+    ...(S.floor.type === 'tile' ? [['floor.tw', 'Ширина плитки', mm], ['floor.tl', 'Длина плитки', mm], ['floor.joint', 'Шов', mm], ['floor.glue', 'Клей', 'кг/м²'], ['floor.reserve', 'Запас', '%']] : []),
+    ...(S.floor.type === 'board' ? [['floor.bw', 'Рабочая ширина доски', mm], ['floor.bt', 'Толщина доски', mm], ['floor.stocks', 'Длины в продаже, мм', LEN], ['floor.reserve', 'Запас', '%']] : []),
+    ['floor.trap', 'Деревянный трап на пол', on], ...(S.floor.trap ? [['floor.trL', 'Длина трапа', mm], ['floor.trW', 'Ширина трапа', mm]] : []),
+  ]],
+  ['trim', 'Плинтус, уголки, наличники', () => [
+    ['trim.plinth', 'Плинтус по полу', on], ['trim.cornice', 'Галтель по потолку', on], ...(S.trim.plinth || S.trim.cornice ? [['trim.stocks', 'Длины плинтуса, мм', LEN]] : []),
+    ['trim.corner', 'Уголки во внутренние углы', on], S.trim.corner && ['trim.cstocks', 'Длины уголка, мм', LEN],
+    ['trim.casing', 'Наличники', [['0', 'Не нужны'], ['1', 'С одной стороны'], ['2', 'С двух сторон']]], ...(S.trim.casing !== '0' ? [['trim.kw', 'Ширина наличника', mm], ['trim.kstocks', 'Длины наличника, мм', LEN]] : []), ['trim.reserve', 'Запас', '%'],
+  ]],
+  ['fin', 'Пропитка и распил', () => [
+    ['fin.lin', 'Пропитка стен и потолка', on], ...(S.fin.lin ? [['fin.linRate', 'Хватает на', 'м²/л'], ['fin.linCoats', 'Слоёв', 'шт']] : []),
+    ['fin.bench', 'Масло для полков', on], ...(S.fin.bench ? [['fin.benchRate', 'Хватает на', 'м²/л'], ['fin.benchCoats', 'Слоёв', 'шт']] : []),
+    ['cut.kerf', 'Толщина пропила', mm, 'Сколько съедает пила на каждом резе.'],
+  ]],
+  ['extras', 'Свои позиции и работа', () => [['note', 'Доставка, свет, вентиляция, оплата мастеру. Работу можно считать по площади: выберите «за м² стен» и введите цену.'],
+    ...list('extras', 'Добавить позицию', newExtra, (o, p) => [
+      [p + 'name', 'Название', LEN], [p + 'base', 'Считать', [['one', 'поштучно'], ['walls', 'за м² стен'], ['ceil', 'за м² потолка'], ['both', 'за м² стен и потолка'], ['floor', 'за м² пола'], ['bench', 'за м² полков'], ['vol', 'за м³ парной']]],
+      [p + 'qty', o.base === 'one' ? 'Количество' : 'Коэффициент', o.base === 'one' ? '' : '×'], o.base === 'one' && [p + 'unit', 'Единица', LEN], [p + 'price', 'Цена за единицу', S.cur],
+    ])]],
+];
+function board(k) { return [[k + '.wood', 'Порода', WOOD], [k + '.t', 'Толщина', mm], [k + '.full', 'Полная ширина', mm, 'Вместе с шипом.'], [k + '.work', 'Рабочая ширина', mm, 'Видимая часть без шипа.'], [k + '.stocks', 'Длины в продаже, мм', LEN, 'Через запятую.'], [k + '.reserve', 'Запас', '%']]; }
+function list(key, add, make, fields) { return [...S[key].flatMap((o, i) => [['item', key, i, o.name || 'Без названия'], ...fields(o, `${key}.${i}.`), ['end']]), ['add', key, add]]; }
+
+const opened = new Set(innerWidth > 900 ? ['room', 'openings', 'benches'] : ['room']);
+const field = (f) => {
+  const [p, label, type, hint] = f;
+  if (p === 'h') return `<h3>${esc(label)}</h3>`;
+  if (p === 'note') return `<p class="note">${esc(label)}</p>`;
+  if (p === 'item') return `<fieldset><legend>${esc(f[3])}</legend><div class="tools"><button type="button" data-copy="${f[1]}.${f[2]}">Копия</button><button type="button" data-del="${f[1]}.${f[2]}">Удалить</button></div>`;
+  if (p === 'end') return '</fieldset>';
+  if (p === 'add') return `<button type="button" class="add" data-add="${label}">${esc(type)}</button>`;
+  const v = get(S, p), id = 'f-' + p.replace(/\./g, '-'), tip = hint ? `<small id="${id}-t">${esc(hint)}</small>` : '', d = hint ? ` aria-describedby="${id}-t"` : '';
+  if (type === on) return `<label class="check"><input type="checkbox" id="${id}" data-p="${p}"${v ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+  if (Array.isArray(type)) return `<label class="f wide"><span>${esc(label)}</span><select id="${id}" data-p="${p}"${d}>${type.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${tip}</label>`;
+  if (type === LEN) return `<label class="f wide"><span>${esc(label)}</span><input id="${id}" data-p="${p}" value="${esc(v)}" autocomplete="off"${d}>${tip}</label>`;
+  return `<label class="f"><span>${esc(label)}</span><span class="num"><input id="${id}" data-p="${p}" value="${esc(v)}" inputmode="decimal" autocomplete="off"${d}><i>${esc(type)}</i></span>${tip}</label>`;
+};
+function drawForm() {
+  $('#form').innerHTML = FORM.map(([id, title, f]) => `<details data-sec="${id}"${opened.has(id) ? ' open' : ''}><summary><b>${title}</b><em data-sum="${id}"></em></summary><div class="fields">${f().filter(Boolean).map(field).join('')}</div></details>`).join('');
+  $$('#form details').forEach((d) => d.addEventListener('toggle', () => opened[d.open ? 'add' : 'delete'](d.dataset.sec)));
+}
+const sumText = {
+  room: () => (R.fatal ? '' : `в чистоте ${fmt(R.a)} × ${fmt(R.b)}`), openings: () => S.openings.length + ' шт', lin: () => (R.fatal ? '' : `${S.lin.wood}, ${m2(R.sWalls + R.sCeil)}`), fr: () => (S.fr.walls || S.fr.ceil ? `${S.fr.w} × ${S.fr.h}` : 'без утепления'),
+  benches: () => S.benches.length + ' шт', stove: () => (!S.stove.on ? 'нет' : S.stove.kind === 'el' ? S.stove.kw + ' кВт' : 'дровяная'), floor: () => ({ none: 'не считать', tile: 'плитка', board: 'доска' })[S.floor.type], extras: () => (S.extras.length ? S.extras.length + ' шт' : ''),
+};
+
+/* --- Чертежи: SVG в миллиметрах, шрифт подгоняется под ширину экрана --- */
+let uid = 0;
+function sheet(w, h, cw, mg, body, label, maxH = 620) { // mg — поля [верх, право, низ, лево] в высотах строки
+  let fs = 60; const px = 12.5;
+  for (let k = 0; k < 12; k++) { const W = w + (mg[1] + mg[3]) * fs, H = h + (mg[0] + mg[2]) * fs; fs = Math.min((px * Math.max(W / cw, H / maxH)), Math.max(w, h) / 7); }
+  const W = w + (mg[1] + mg[3]) * fs, H = h + (mg[0] + mg[2]) * fs, scale = Math.min(cw / W, maxH / H);
+  return `<svg viewBox="${-mg[3] * fs} ${-mg[0] * fs} ${W} ${H}" width="${W * scale}" height="${H * scale}" role="img" aria-label="${esc(label)}" style="--fs:${fs}px;--lw:${fs / 12}px">${body(fs)}</svg>`;
+}
+const rect = (x, y, w, h, c, a = '') => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" class="${c}" ${a}/>`;
+const line = (x1, y1, x2, y2, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`;
+const text = (x, y, t, c = '', a = '') => `<text x="${x}" y="${y}" class="${c}" ${a}>${esc(t)}</text>`;
+/* Размерная линия. o — отступ линии от детали */
+function dimH(x1, x2, y, o, fs, t) { const Y = y + o * fs, k = fs * 0.3, small = Math.abs(x2 - x1) < fs * 2.2; return `<g class="dim">${line(x1, y, x1, Y + Math.sign(o) * k, 'ext')}${line(x2, y, x2, Y + Math.sign(o) * k, 'ext')}${line(x1, Y, x2, Y, 'dl')}${line(x1 - k, Y + k, x1 + k, Y - k, 'tick')}${line(x2 - k, Y + k, x2 + k, Y - k, 'tick')}${text((x1 + x2) / 2, Y - fs * 0.3, t ?? fmt(x2 - x1), small ? 'sm' : '')}</g>`; }
+function dimV(y1, y2, x, o, fs, t) { const X = x + o * fs, k = fs * 0.3, m = (y1 + y2) / 2, small = Math.abs(y2 - y1) < fs * 2.2; return `<g class="dim">${line(x, y1, X + Math.sign(o) * k, y1, 'ext')}${line(x, y2, X + Math.sign(o) * k, y2, 'ext')}${line(X, y1, X, y2, 'dl')}${line(X - k, y1 + k, X + k, y1 - k, 'tick')}${line(X - k, y2 + k, X + k, y2 - k, 'tick')}${text(X - fs * 0.3, m, t ?? fmt(Math.abs(y2 - y1)), small ? 'sm' : '', `transform="rotate(-90 ${X - fs * 0.3} ${m})"`)}</g>`; }
+/* Цепочка размеров; куски меньше 1 мм пропускаем */
+const chainH = (xs, y, o, fs) => xs.slice(1).map((x, i) => (x - xs[i] > 1 ? dimH(xs[i], x, y, o, fs) : '')).join('');
+
+const boardsPlan = (q) => q.boards.map((k) => { // доски настила в координатах плана
+  const [s, l, d, w] = q.along ? [q.s, q.L, q.off + k, Math.min(R.bw, q.D)] : [q.s + k, Math.min(R.bw, q.L), q.off, q.D]; return planRect(q.i, R.a, R.b, s, l, d, w);
+});
+function drawPlan(cw) {
+  const { a, b, tw, RA, RB } = R, ox = -tw[3], oy = -tw[0], wt = 70, same = RA === a && RB === b;
+  return sheet(RA + 2 * wt, RB + 2 * wt, cw, same ? [2.2, 2.2, 4, 4.2] : [4.3, 4.3, 4, 4.2], (fs) => {
+    let s = `<g transform="translate(${wt - ox} ${wt - oy})">` + rect(ox - wt, oy - wt, RA + 2 * wt, RB + 2 * wt, 'brick') + rect(ox, oy, RA, RB, 'pie') + rect(0, 0, a, b, 'floor');
+    if (R.trap) { const busy = R.benches.reduce((m, q) => (q.i === 0 ? Math.max(m, q.off + q.D) : m), 0), y = Math.max(0, Math.min(busy + 40, b - R.trap.h)), free = (x) => x >= 0 && ![...R.benches.map((q) => q.rect), ...(R.stove ? [R.stove.rect] : [])].some((r) => hitRect({ x, y, w: R.trap.w, h: R.trap.h }, r)), mid = Math.max(0, (a - R.trap.w) / 2), x = [mid, 40, a - R.trap.w - 40].find(free) ?? mid; s += rect(x, y, R.trap.w, R.trap.h, 'trap') + Array.from({ length: R.trap.n - 1 }, (_, i) => line(x, y + R.trap.h * (i + 1) / R.trap.n, x + R.trap.w, y + R.trap.h * (i + 1) / R.trap.n, 'thin')).join(''); }
+    for (const o of R.openings) {
+      const i = o.wall, t = tw[i] + wt, p = planRect(i, a, b, o.x, o.w, -t, t);
+      s += rect(p.x, p.y, p.w, p.h, o.type === 'door' ? 'gapo' : 'glass');
+    }
+    for (const q of R.benches.slice().sort((p, r) => p.top - r.top)) {
+      s += rect(q.rect.x, q.rect.y, q.rect.w, q.rect.h, 'under') + boardsPlan(q).map((r) => rect(r.x, r.y, r.w, r.h, 'wood')).join('');
+    }
+    if (R.stove) { const r = R.stove.rect, g = R.stove.gap; s += rect(r.x - g, r.y - g, r.w + 2 * g, r.h + 2 * g, 'safe') + rect(r.x, r.y, r.w, r.h, 'stove') + text(r.x + r.w / 2, r.y + r.h / 2 + fs * 0.35, 'Печь', 'inv'); }
+    for (const q of R.benches) { // подпись на видимой части
+      const c = { x: q.rect.x + q.rect.w / 2, y: q.rect.y + q.rect.h / 2 }, v = q.rect.h > q.rect.w * 1.6, up = q.rect[v ? 'w' : 'h'] > fs * 2.8;
+      s += `<g ${v ? `transform="rotate(-90 ${c.x} ${c.y})"` : ''}>${text(c.x, c.y + (up ? -fs * 0.15 : fs * 0.35), q.name, 'lab')}${up ? text(c.x, c.y + fs * 1.05, `${fmt(q.L)} × ${fmt(q.D)}, h ${fmt(q.top)}`, 'lab sm') : ''}</g>`;
+    }
+    const N = (x, y, k) => `<circle cx="${x}" cy="${y}" r="${fs * 0.75}" class="mark"/>${text(x, y + fs * 0.36, k, 'inv')}`, e = wt + fs * 1.1;
+    s += N(a / 2, oy - e, 1) + N(ox + RA + e, b / 2, 2) + N(a / 2, oy + RB + e, 3) + N(ox - e, b / 2, 4);
+    s += dimH(0, a, oy + RB + wt, 3.2, fs) + dimV(0, b, ox - wt, -3, fs);
+    if (!same) s += dimH(ox, ox + RA, oy - wt, -3, fs) + dimV(oy, oy + RB, ox + RA + wt, 3.6, fs);
+    return s + '</g>';
+  }, 'План сверху');
+}
+function drawPanel(P, cw, layer, i) { // i — номер стены 0..3, 4 — потолок
+  const cl = layer === 'lin', p = cl ? P.clean : P.rough, H = Math.max(p.hl, p.hr), id = 'c' + ++uid, isC = i === 4, Y = (y) => H - y;
+  return sheet(p.w, H, cw, [p.op.length ? 2.6 : 1.2, 3.6, p.op.length ? 4.8 : 3, 3.4], (fs) => {
+    const poly = `0,${Y(0)} ${p.w},${Y(0)} ${p.w},${Y(p.hr)} 0,${Y(p.hl)}`;
+    let s = `<clipPath id="${id}"><polygon points="${poly}"/></clipPath><polygon points="${poly}" class="bare"/><g clip-path="url(#${id})">`;
+    const parts = P.on ? P[layer] : []; s += parts.map((r) => rect(r.x, Y(r.y + r.h), r.w, r.h, layer === 'lin' ? 'wood' : layer === 'bat' ? 'batten' : 'stud')).join('');
+    if (P.on && layer === 'fr' && !isC && parts.length) { const w = n(S.fr.w); s += minus(0, p.w, p.op.filter((o) => o.y < 1).map((o) => [o.x, o.x + o.w])).map(([u, v]) => rect(u, Y(w), v - u, w, 'stud')).join('') + `<polygon points="0,${Y(p.hl)} ${p.w},${Y(p.hr)} ${p.w},${Y(p.hr - w)} 0,${Y(p.hl - w)}" class="stud"/>`; }
+    if (P.on && layer !== 'lin' && parts.length) { const w = n(S[layer].w), c = layer === 'bat' ? 'batten' : 'stud'; for (const o of p.op) s += rect(o.x - w, Y(o.y + o.h + w), w, o.h + w, c) + rect(o.x + o.w, Y(o.y + o.h + w), w, o.h + w, c) + rect(o.x, Y(o.y + o.h + w), o.w, w, c) + (o.y > 0 ? rect(o.x - w, Y(o.y), o.w + 2 * w, w, c) : ''); }
+    s += p.op.map((o) => rect(o.x, Y(o.y + o.h), o.w, o.h, 'glass') + (o.type === 'door' ? line(o.x + o.w * 0.88, Y(o.y + o.h * 0.45), o.x + o.w * 0.88, Y(o.y + o.h * 0.6), 'handle') : '')).join('') + '</g>';
+    if (!isC && cl) {
+      if (R.stove?.screen && R.stove.i === i) s += rect(Math.max(0, R.stove.s + R.stove.w / 2 - R.stove.sw / 2), Y(R.stove.sh), R.stove.sw, R.stove.sh, 'screen');
+      if (R.stove) { const [u, l, d] = onWall(i, R.a, R.b, R.stove.rect); if (d < 400) s += rect(u, Y(R.stove.h), l, R.stove.h, 'stove') + text(u + l / 2, Y(R.stove.h / 2) + fs * 0.35, 'Печь', 'inv'); }
+      for (const q of R.benches.slice().sort((x, y) => onWall(i, R.a, R.b, y.rect)[2] - onWall(i, R.a, R.b, x.rect)[2])) { const [u, l, d] = onWall(i, R.a, R.b, q.rect); if (d < 50 || q.i === i) s += rect(u, Y(q.top), l, R.bt, 'bench') + rect(u, Y(q.top - R.bt), l, R.fh, 'benchd') + (l > fs * 4 ? text(u + l / 2, Y(q.top) - fs * 0.35, `${q.name}, ${fmt(q.top)}`, 'lab sm') : ''); }
+    }
+    s += `<polygon points="${poly}" class="edge"/>`;
+    s += dimH(0, p.w, Y(0), p.op.length ? 3.6 : 1.9, fs) + dimV(Y(p.hl), Y(0), 0, -1.7, fs) + (Math.abs(p.hl - p.hr) > 1 ? dimV(Y(p.hr), Y(0), p.w, 2.4, fs) : '');
+    if (p.op.length) { const o = p.op.slice().sort((x, y) => x.x - y.x); s += chainH([0, ...o.flatMap((q) => [q.x, q.x + q.w]), p.w], Y(0), 1.7, fs) + o.map((q) => dimV(Y(q.y + q.h), Y(q.y), q.x + q.w / 2, 0, fs) + (q.y > 1 ? dimV(Y(q.y), Y(0), q.x + q.w / 2, 0, fs) : '')).join(''); }
+    return s;
+  }, isC ? 'Потолок' : 'Стена ' + (i + 1), 480);
+}
+function drawBench(q, cw) {
+  const { bw, bt, fw, fh } = R, L = q.L, D = q.D, T = q.top;
+  const plan = sheet(L, D, cw, [1, 3.4, 3, 1], (fs) => q.long.map((d) => rect(0, d, L, fw, 'stud')).join('') + q.cross.map((x) => rect(x, fw, fw, D - 2 * fw, 'stud')).join('') + q.boards.map((k) => (q.along ? rect(0, k, L, Math.min(bw, D), 'wood see') : rect(k, 0, Math.min(bw, L), D, 'wood see'))).join('') + dimH(0, L, D, 1.9, fs) + dimV(0, D, L, 2.4, fs), q.name + ', вид сверху', 380);
+  const backH = q.back * (bw + n(S.bm.gap)), legRows = q.rows > 0 && q.legH > 5;
+  const front = sheet(L, T + backH, cw, [1, 3.4, 3, 1], (fs) => { const y = backH; let s = '';
+    for (let k = 0; k < q.back; k++) s += rect(0, y - (k + 1) * (bw + n(S.bm.gap)), L, bw, 'wood');
+    if (legRows) s += q.legs.map((x) => rect(x, y + bt + fh, fw, q.legH, 'stud')).join('');
+    for (let k = 0; k < q.skirt; k++) s += rect(0, y + bt + fh + k * (bw + n(S.bm.gap)), L, bw, 'wood see');
+    s += rect(0, y + bt, L, fh, 'stud') + (q.along ? rect(0, y, L, bt, 'wood') : q.boards.map((k) => rect(k, y, bw, bt, 'wood')).join('')) + line(-L, y + T, 2 * L, y + T, 'ground');
+    return s + dimV(y, y + T, L, 2.4, fs) + (legRows && q.legs.length > 1 ? dimH(q.legs[0], q.legs[1], y + T, 1.9, fs) : ''); }, q.name + ', вид спереди', 380);
+  const sideV = sheet(D, T + backH, cw * 0.6, [1, 3.4, 3, 1], (fs) => { const y = backH; let s = '';
+    if (q.back) s += rect(0, 0, fw, backH, 'stud') + Array.from({ length: q.back }, (_, k) => rect(fw, y - (k + 1) * (bw + n(S.bm.gap)), bt, bw, 'wood')).join('');
+    if (legRows) s += rect(D - fw, y + bt + fh, fw, q.legH, 'stud') + (q.rows > 1 ? rect(0, y + bt + fh, fw, q.legH, 'stud') : '');
+    s += rect(0, y + bt, D, fh, 'stud') + (q.along ? q.boards.map((k) => rect(k, y, Math.min(bw, D), bt, 'wood')).join('') : rect(0, y, D, bt, 'wood')) + line(-D, y + T, 2 * D, y + T, 'ground') + (q.off === 0 ? line(0, 0, 0, y + T, 'edge') : '');
+    return s + dimH(0, D, y + T, 1.9, fs) + dimV(y, y + T, D, 2.4, fs); }, q.name + ', вид сбоку', 380);
+  return `<div class="views"><figure>${plan}<figcaption>Сверху</figcaption></figure><figure>${front}<figcaption>Спереди</figcaption></figure><figure>${sideV}<figcaption>Сбоку</figcaption></figure></div>
+  <p class="note">Настил: ${q.cnt} досок, щель ${fmt(q.gap, 1)} мм. Каркас: ${q.pcsF.length} деталей, ${lm(sum(q.pcsF))} бруса. Доска вместе со спинкой и фасадом: ${lm(sum(q.pcsB))}. Саморезы: около ${q.scr} шт.</p>`;
+}
+
+/* --- Объёмный вид: коробки, порядок отрисовки от дальних к ближним --- */
+let yaw = 0.62;
+function draw3D(cw) {
+  const { a, b, h1, h3, bw, bt, fw, fh } = R, sy = Math.sin(yaw), cy = Math.cos(yaw), sp = 0.5, cp = 0.866, hy = (y) => h1 + (h3 - h1) * y / b;
+  const pt = (x, y, z) => [(x - a / 2) * cy - (y - b / 2) * sy, ((x - a / 2) * sy + (y - b / 2) * cy) * sp - z * cp];
+  const poly = (ps, c) => `<polygon points="${ps.map((p) => pt(...p).map((v) => v.toFixed(1)).join(',')).join(' ')}" class="${c}"/>`;
+  let s = poly([[0, 0, 0], [a, 0, 0], [a, b, 0], [0, b, 0]], 'floor'), front = '';
+  const nrm = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  R.walls.forEach((w, i) => {
+    const p = w.clean, W = (u, z) => [...toPlan(i, a, b, u, 0), z], box = [W(0, 0), W(p.w, 0), W(p.w, p.hr), W(0, p.hl)];
+    if (nrm[i][0] * sy + nrm[i][1] * cy <= 0) { front += poly(box, 'ghost'); return; }
+    s += poly(box, i % 2 ? 'wall3 dk' : 'wall3');
+    if (w.on) s += w.lin.map((r) => { const m = Math.min(r.y + r.h, w.vertical ? hAt(p, r.x) : r.y + r.h); return w.vertical ? poly([W(r.x, r.y), W(r.x, m)], 'seam') : poly([W(r.x, r.y), W(r.x + r.w, r.y)], 'seam'); }).join('');
+    s += p.op.map((o) => poly([W(o.x, o.y), W(o.x + o.w, o.y), W(o.x + o.w, o.y + o.h), W(o.x, o.y + o.h)], 'glass')).join('');
+    if (R.stove?.screen && R.stove.i === i) { const u = Math.max(0, R.stove.s + R.stove.w / 2 - R.stove.sw / 2), e = Math.min(p.w, u + R.stove.sw); s += poly([W(u, 0), W(e, 0), W(e, R.stove.sh), W(u, R.stove.sh)], 'screen'); }
+  });
+  const bx = [], add = (i, u, l, d, w, z, h, c) => { const r = planRect(i, a, b, u, l, d, w); if (l > 0 && w > 0 && h > 0) bx.push({ lo: [r.x, r.y, z], hi: [r.x + r.w, r.y + r.h, z + h], c }); };
+  for (const q of R.benches) {
+    q.boards.forEach((k) => (q.along ? add(q.i, q.s, q.L, q.off + k, Math.min(bw, q.D), q.top - bt, bt, 'wood') : add(q.i, q.s + k, Math.min(bw, q.L), q.off, q.D, q.top - bt, bt, 'wood')));
+    (q.along ? q.long : [0, q.D - fw]).forEach((d) => add(q.i, q.s, q.L, q.off + d, fw, q.top - bt - fh, fh, 'stud'));
+    if (q.rows && q.legH > 5) q.legs.forEach((u) => { add(q.i, q.s + u, fw, q.off + q.D - fw, fw, 0, q.legH, 'stud'); if (q.rows > 1) add(q.i, q.s + u, fw, q.off, fw, 0, q.legH, 'stud'); });
+    for (let k = 0; k < q.back; k++) add(q.i, q.s, q.L, q.off, bt, q.top + n(S.bm.gap) + k * (bw + n(S.bm.gap)), bw, 'wood');
+    for (let k = 0; k < q.skirt; k++) { const z = q.top - bt - fh - (k + 1) * (bw + n(S.bm.gap)); if (z >= 0) add(q.i, q.s, q.L, q.off + q.D, bt, z, bw, 'wood'); }
+  }
+  if (R.stove) { const r = R.stove.rect; bx.push({ lo: [r.x, r.y, 0], hi: [r.x + r.w, r.y + r.h, R.stove.h], c: 'stove' }); }
+  const v = [sy, cy, 1], behind = (p, q) => v.some((k, i) => Math.abs(k) > 1e-6 && (k > 0 ? p.hi[i] <= q.lo[i] + 1 : p.lo[i] >= q.hi[i] - 1)); // p дальше q
+  const seen = new Set(), order = []; const go = (k) => { if (seen.has(k)) return; seen.add(k); bx.forEach((o, j) => { if (j !== k && behind(o, bx[k]) && !behind(bx[k], o)) go(j); }); order.push(bx[k]); };
+  bx.map((o, k) => [k, (o.lo[0] + o.hi[0]) * sy + (o.lo[1] + o.hi[1]) * cy + o.lo[2] + o.hi[2]]).sort((p, q) => p[1] - q[1]).forEach(([k]) => go(k));
+  for (const { lo, hi, c } of order) {
+    const X = sy > 0 ? hi[0] : lo[0], Y = cy > 0 ? hi[1] : lo[1];
+    s += poly([[X, lo[1], lo[2]], [X, hi[1], lo[2]], [X, hi[1], hi[2]], [X, lo[1], hi[2]]], c + ' s1') + poly([[lo[0], Y, lo[2]], [hi[0], Y, lo[2]], [hi[0], Y, hi[2]], [lo[0], Y, hi[2]]], c + ' s2') + poly([[lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]], c);
+  }
+  const rad = Math.hypot(a, b) / 2, top = Math.max(h1, h3) * cp + rad * sp, H = top + rad * sp, m = rad * 0.03, k = Math.min(cw / (2 * rad + 2 * m), 520 / (H + 2 * m));
+  return `<svg viewBox="${-rad - m} ${-top - m} ${2 * rad + 2 * m} ${H + 2 * m}" width="${(2 * rad + 2 * m) * k}" height="${(H + 2 * m) * k}" role="img" aria-label="Объёмный вид" style="--lw:${1 / k}px">${s}${front}</svg>`;
+}
+
+/* --- Вкладки справа --- */
+let tab = 'draw', layer = 'lin';
+const fatalBox = () => `<div class="stop"><h2>Чертёж появится, когда размеры сойдутся</h2>${R.checks.filter((c) => c.k === 'err').map(checkRow).join('')}</div>`;
+const checkRow = (c) => `<div class="chk ${c.k}"><b>${{ err: 'Ошибка', warn: 'Внимание', ok: 'Сходится' }[c.k]}</b><p>${esc(c.t)}</p>${c.k === 'ok' ? '' : `<button type="button" data-go="${c.sec}">Исправить</button>`}</div>`;
+function viewDraw(cw, print) {
+  if (R.fatal) return fatalBox();
+  const half = cw > 760 ? (cw - 32) / 2 : cw, L = layer, title = (w, i) => (i === 4 ? 'Потолок' : 'Стена ' + (i + 1));
+  const cap = (w) => (!w.on ? 'без обшивки' : L === 'lin' ? `${w.lin.length} деталей вагонки` : L === 'bat' ? `рейка через ${fmt(n(S.bat.step))} мм` : `стойки через ${fmt(n(S.fr.step))} мм`);
+  const err = R.checks.filter((c) => c.k === 'err');
+  return `${err.length && !print ? `<div class="stop">${err.map(checkRow).join('')}</div>` : ''}
+  <div class="pair"><section><h2>План сверху</h2><div id="plan">${drawPlan(half)}</div></section>
+  <section><h2>Объёмный вид</h2><div id="iso" ${print ? '' : 'tabindex="0" aria-label="Объёмный вид, стрелки влево и вправо поворачивают"'}>${draw3D(half)}</div>${print ? '' : '<div class="turn"><button type="button" data-turn="-1">Повернуть влево</button><button type="button" data-turn="1">Повернуть вправо</button></div>'}</section></div>
+  <h2>Стены и потолок</h2>${print ? '' : `<div class="seg" role="group" aria-label="Слой">${[['lin', 'Вагонка'], ['bat', 'Рейка'], ['fr', 'Каркас']].map(([k, t]) => `<button type="button" data-layer="${k}" aria-pressed="${k === L}">${t}</button>`).join('')}</div>`}
+  <p class="note">${L === 'lin' ? 'Размеры в чистоте, мм. Стены показаны так, как их видно изнутри.' : 'Размеры по голым стенам, мм. Вид изнутри.'}</p>
+  <div class="grid">${[...R.walls, R.ceil].map((w, i) => `<section><h3>${title(w, i)}: ${m2(w.area)} <span>${cap(w)}</span></h3>${drawPanel(w, half, L, i)}</section>`).join('')}</div>
+  ${R.benches.length ? '<h2>Лавки</h2>' : ''}${R.benches.map((q) => `<section class="bn"><h3>${esc(q.name)}: ${fmt(q.L)} × ${fmt(q.D)} мм, высота ${fmt(q.top)} мм</h3>${drawBench(q, cw > 760 ? (cw - 40) / 2.6 : cw)}</section>`).join('')}`;
+}
+const money = (x) => fmt(x) + ' ' + S.cur;
+const cutBars = (it) => { const mx = Math.max(...it.cut.groups.map((g) => g.L)); return `<div class="cuts">${it.cut.groups.map((g) => `<div class="cut"><b>${g.n} шт</b><div class="stick" style="width:${g.L / mx * 100}%">${g.took.map((p) => `<span style="flex:${p} 0 0">${fmt(p)}</span>`).join('')}${g.waste > 1 ? `<span class="w" style="flex:${g.waste} 0 0">${g.waste / g.L > 0.09 ? fmt(g.waste) : ''}</span>` : ''}</div></div>`).join('')}</div>`; };
+function viewMat(print) {
+  if (R.fatal) return fatalBox();
+  const groups = [...new Set(R.items.map((i) => i.group))];
+  return `<h2>Материалы и смета</h2><p class="note">Введите цены из магазина, где покупаете. Они сохранятся в проекте.</p>
+  ${groups.map((g) => `<h3 class="gr">${g}</h3>${R.items.filter((i) => i.group === g).map((it) => `<article class="mat"><div class="nm"><b>${esc(it.name)}</b><span>${esc(it.spec)}</span></div><div class="buy"><b>${esc(it.buy)}</b><span>${esc(it.extra)}</span></div>
+  <div class="pr">${it.fixed || print ? `<span>${it.price > 0 ? fmt(it.price, 2) + ' ' + esc(S.cur) + ' / ' + esc(it.unit) : 'нет цены'}</span>${it.fixed && !print ? `<button type="button" data-go="${it.sec}">Изменить</button>` : ''}` : `<input inputmode="decimal" id="pr-${it.id}" data-price="${it.id}" value="${esc(S.prices[it.id]?.v)}" placeholder="цена" aria-label="Цена: ${esc(it.name)}"><select id="pu-${it.id}" data-unit="${it.id}" aria-label="Единица цены: ${esc(it.name)}">${Object.keys(it.units).map((u) => `<option value="${u}"${u === it.unit ? ' selected' : ''}>${esc(S.cur)} / ${u}</option>`).join('')}</select>`}</div>
+  <div class="cs" data-cost="${it.id}">${it.cost ? money(it.cost) : '–'}</div>
+  ${it.how.length ? `<details${print ? ' open' : ''}><summary>${it.cut ? 'Как посчитано и как пилить' : 'Как посчитано'}</summary><ul>${it.how.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>${it.cut ? cutBars(it) : ''}</details>` : ''}</article>`).join('')}`).join('')}
+  <div class="total"><span>Итого</span><b data-total>${money(R.cost)}</b><small data-noprice>${R.noPrice.length ? `без цены ${R.noPrice.length} из ${R.items.length} позиций` : 'все цены указаны'}</small></div>`;
+}
+/* Утверждения, которые должен подтвердить человек. Если данные изменятся, подтверждение снимается. */
+const facts = () => [
+  ['measured', 'room', S.room.measured === 'rough' ? `Размеры сняты по голым стенам. Отделка съест: у стены 1 ${fmt(R.tw[0])}, у стены 2 ${fmt(R.tw[1])}, у стены 3 ${fmt(R.tw[2])}, у стены 4 ${fmt(R.tw[3])}, сверху ${fmt(R.tc)} мм. В чистоте выйдет ${fmt(R.a)} × ${fmt(R.b)} мм.` : `Размеры ${fmt(R.a)} × ${fmt(R.b)} мм нужны в чистоте. Голое помещение должно быть ${fmt(R.RA)} × ${fmt(R.RB)} мм.`],
+  ['height', 'room', `Высота в чистоте ${S.room.slope ? `${fmt(R.h1)} мм у стены 1 и ${fmt(R.h3)} мм у стены 3` : fmt(R.h1) + ' мм'}${S.room.measured === 'rough' ? `, толщина будущего пола ${fmt(R.tf)} мм уже вычтена` : ''}.`],
+  ...R.openings.map((o) => ['op' + o.id, 'openings', `${o.name}: стена ${o.wall + 1}, проём ${fmt(o.w)} × ${fmt(o.fullH)} мм, от левого угла ${fmt(n(S.openings[o.id].x))} мм, если стоять внутри лицом к стене. Размер указан по проёму, а не по полотну.`]),
+  ['clad', 'lin', `Вагонкой обшиваются: ${[...R.walls.filter((w) => w.on).map((w) => 'стена ' + (w.i + 1)), ...(R.ceil.on ? ['потолок'] : [])].join(', ') || 'ничего'}. Доски на стенах ${S.lin.dir === 'v' ? 'стоят' : 'лежат'}.`],
+  ['board', 'lin', `Рабочая ширина вагонки ${fmt(n(S.lin.work))} мм измерена без шипа, в магазине есть длины ${S.lin.stocks} мм.`],
+  ['frame', 'fr', `${S.fr.walls ? `На стенах каркас ${fmt(n(S.fr.h))} мм с утеплителем` : 'Стены без каркаса и утеплителя'}, ${S.fr.ceil ? `на потолке ${fmt(n(S.fr.hC))} мм` : 'потолок без утеплителя'}, ${S.bat.on ? `рейка ${fmt(n(S.bat.t))} мм для воздуха` : 'без обрешётки'}.`],
+  ...R.benches.map((q) => ['b' + q.id, 'benches', `${q.name}: ${fmt(q.L)} × ${fmt(q.D)} мм, верх на ${fmt(q.top)} мм от чистого пола, у стены ${q.i + 1}, отступ ${fmt(q.off)} мм. ${q.cnt} досок ${q.along ? 'вдоль' : 'поперёк'}, опоры через ${fmt(n(q.supStep))} мм.`]),
+  ...(R.stove ? [['stove', 'stove', `Печь ${fmt(R.stove.w)} × ${fmt(R.stove.d)} × ${fmt(R.stove.h)} мм у стены ${R.stove.i + 1}. Безопасное расстояние ${fmt(R.stove.gap)} мм взято из паспорта печи.`]] : []),
+  ['reserve', 'lin', `Запас: вагонка ${S.lin.reserve || 0} %, доска полков ${S.bm.reserve || 0} %, брусок ${S.fr.reserve || 0} %. При сортах с сучками берут 10–15 %.`],
+];
+function viewCheck() {
+  if (R.fatal) return fatalBox();
+  const F = facts(), done = F.filter(([k, , t]) => S.ok[k] === t).length;
+  return `<h2>Проверка расчёта</h2>${['err', 'warn', 'ok'].flatMap((k) => R.checks.filter((c) => c.k === k)).map(checkRow).join('')}
+  <h2>Подтвердите перед закупкой <span class="cnt" data-done>${done} из ${F.length}</span></h2><p class="note">Прочитайте каждую строку и отметьте, если всё верно. Когда данные меняются, отметка снимается сама.</p>
+  ${F.map(([k, sec, t]) => `<div class="fact"><label><input type="checkbox" id="ok-${k}" data-ok="${k}"${S.ok[k] === t ? ' checked' : ''}><span>${esc(t)}</span></label><button type="button" data-go="${sec}">Изменить</button></div>`).join('')}
+  <h2>Площади</h2><table><tr><th>Часть</th><th>Всего</th><th>Проёмы</th><th>Чистая</th></tr>${R.walls.map((w) => `<tr><td>Стена ${w.i + 1}</td><td>${m2(w.gross)}</td><td>${w.open ? m2(w.open) : '–'}</td><td>${m2(w.area)}</td></tr>`).join('')}<tr><td>Потолок</td><td>${m2(R.sCeil)}</td><td>–</td><td>${m2(R.sCeil)}</td></tr><tr class="sum"><td>Вместе</td><td>${m2(sum(R.walls, (w) => w.gross) + R.sCeil)}</td><td>${m2(sum(R.walls, (w) => w.open))}</td><td>${m2(R.sWalls + R.sCeil)}</td></tr></table>`;
+}
+
+function drawTop() {
+  const f = R.fatal, box = (t, v, x = '') => `<div><span>${t}</span><b ${x}>${f ? '–' : v}</b></div>`;
+  $('#top').innerHTML = box('Стены', f || m2(R.sWalls)) + box('Потолок', f || m2(R.sCeil)) + box('Вместе', f || m2(R.sWalls + R.sCeil)) + box('Объём', f || fmt(R.volume / 1e9, 2) + ' м³') + box('Смета', f || money(R.cost), 'data-total');
+}
+function drawView() {
+  const v = $('#view'), cw = Math.max(280, Math.min(1100, v.clientWidth - parseFloat(getComputedStyle(v).paddingLeft) * 2)), openMat = $$('.mat details[open]', v).map((d) => d.previousElementSibling.dataset.cost);
+  v.innerHTML = tab === 'mat' ? viewMat() : tab === 'check' ? viewCheck() : viewDraw(cw);
+  openMat.forEach((id) => { const d = $(`[data-cost="${id}"]`, v)?.nextElementSibling; if (d) d.open = true; });
+  document.body.dataset.tab = tab;
+  $$('nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+}
+function recalc(view = true) {
+  R = calculate(S); save(); drawTop();
+  $$('[data-sum]').forEach((e) => { e.textContent = sumText[e.dataset.sum]?.() || ''; });
+  const bad = R.checks.filter((c) => c.k === 'err').length, wr = R.checks.filter((c) => c.k === 'warn').length, bg = $('#badge'); bg.textContent = bad || wr || ''; bg.className = bad ? 'err' : 'warn'; bg.hidden = !(bad || wr);
+  if (view) drawView();
+}
+function drawProjects() { $('#proj').innerHTML = db.list.map((p, i) => `<option value="${i}"${i === db.cur ? ' selected' : ''}>${esc(p.name || 'Без названия')}</option>`).join(''); $('#pname').value = S.name; $('#cur').value = S.cur; }
+function all() { drawForm(); drawProjects(); recalc(); }
+function openProject(i) { db.cur = i; S = db.list[i]; all(); }
+let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => { e.hidden = true; }, 3500); }
+
+/* --- События --- */
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => recalc(), 160); };
+$('#form').addEventListener('input', (e) => {
+  const p = e.target.dataset.p; if (!p) return; const c = e.target.type === 'checkbox'; set(S, p, c ? e.target.checked : e.target.value);
+  if (c || e.target.tagName === 'SELECT') { drawForm(); document.getElementById(e.target.id)?.focus({ preventScroll: true }); recalc(); }
+  else { if (/\.name$/.test(p)) e.target.closest('fieldset').querySelector('legend').textContent = e.target.value || 'Без названия'; later(); }
+});
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+  if (d.add) { const make = { openings: newOpening, benches: newBench, extras: newExtra }[d.add], o = make(d.add === 'openings' ? { name: 'Окно', type: 'window', w: '500', h: '500', x: '300', sill: '1200', wall: '2' } : d.add === 'benches' ? { name: 'Лавка ' + (S.benches.length + 1), full: false, len: '1000', wall: '2', x: '0', depth: '400', top: '450' } : {}); S[d.add].push(o); drawForm(); recalc(); $(`[data-p="${d.add}.${S[d.add].length - 1}.name"]`)?.focus(); }
+  if (d.copy) { const [k, i] = d.copy.split('.'), o = { ...S[k][i] }; o.name += ' (копия)'; S[k].splice(+i + 1, 0, o); drawForm(); recalc(); }
+  if (d.del) { const [k, i] = d.del.split('.'); if (confirm(`Удалить «${S[k][i].name || 'Без названия'}»?`)) { S[k].splice(+i, 1); drawForm(); recalc(); } }
+  if (d.tab) { tab = d.tab; drawView(); scrollTo(0, 0); }
+  if (d.layer) { layer = d.layer; drawView(); $(`[data-layer="${layer}"]`)?.focus(); }
+  if (d.turn) turn(d.turn * Math.PI / 8);
+  if (d.go) goTo(d.go);
+});
+function goTo(sec) { if (sec === 'prices') { tab = 'mat'; drawView(); scrollTo(0, 0); return; } opened.add(sec); if (innerWidth <= 900) { tab = 'data'; drawView(); } const el = $(`[data-sec="${sec}"]`); el.open = true; el.scrollIntoView({ block: 'start' }); el.querySelector('summary').focus({ preventScroll: true }); }
+const redraw3D = () => { const b = $('#iso'); if (b) { b.innerHTML = draw3D(Math.max(200, b.clientWidth)); } };
+function turn(k) { yaw += k; redraw3D(); }
+let grab = null, raf = 0;
+$('#view').addEventListener('pointerdown', (e) => { if (e.target.closest('#iso')) { grab = e.clientX; $('#iso').setPointerCapture(e.pointerId); } });
+$('#view').addEventListener('pointermove', (e) => { if (grab === null) return; yaw += (grab - e.clientX) * 0.01; grab = e.clientX; cancelAnimationFrame(raf); raf = requestAnimationFrame(redraw3D); });
+for (const x of ['pointerup', 'pointercancel']) addEventListener(x, () => { grab = null; });
+$('#view').addEventListener('keydown', (e) => { if (e.target.id === 'iso' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turn(e.key === 'ArrowLeft' ? -0.2 : 0.2); } });
+$('#view').addEventListener('input', (e) => {
+  const d = e.target.dataset;
+  if (d.price || d.unit) { const id = d.price || d.unit, it = R.items.find((x) => x.id === id); S.prices[id] = { v: $(`[data-price="${id}"]`).value, u: $(`[data-unit="${id}"]`).value || it.unit }; recalc(false);
+    for (const x of R.items) { const c = $(`[data-cost="${x.id}"]`); if (c) c.textContent = x.cost ? money(x.cost) : '–'; } $$('#view [data-total]').forEach((x) => { x.textContent = money(R.cost); }); $('[data-noprice]').textContent = R.noPrice.length ? `без цены ${R.noPrice.length} из ${R.items.length} позиций` : 'все цены указаны'; }
+  if (d.ok) { const F = facts(), f = F.find((x) => x[0] === d.ok); if (e.target.checked) S.ok[d.ok] = f[2]; else delete S.ok[d.ok]; save(); $('[data-done]').textContent = `${F.filter(([k, , t]) => S.ok[k] === t).length} из ${F.length}`; }
+});
+$('#proj').addEventListener('change', (e) => openProject(+e.target.value));
+$('#pname').addEventListener('input', (e) => { S.name = e.target.value; $('#proj').selectedOptions[0].textContent = S.name || 'Без названия'; save(); });
+$('#cur').addEventListener('change', (e) => { S.cur = e.target.value; all(); });
+const fileName = (x) => (S.name || 'sauna').replace(/[\\/:*?"<>|]+/g, ' ').trim() + x;
+function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const listText = () => `${S.name}\nСтены ${m2(R.sWalls)}, потолок ${m2(R.sCeil)}, вместе ${m2(R.sWalls + R.sCeil)}\n\n` + R.items.map((i) => `${i.name}${i.spec ? ' (' + i.spec + ')' : ''}: ${i.buy}${i.cost ? ', ' + money(i.cost) : ''}`).join('\n') + (R.cost ? `\n\nИтого: ${money(R.cost)}` : '');
+const acts = {
+  new() { db.list.push(normal({ name: 'Новая сауна', openings: [], benches: [], cur: S.cur })); openProject(db.list.length - 1); $('#pname').select(); },
+  dup() { db.list.push(normal(JSON.parse(JSON.stringify({ ...S, name: S.name + ' (копия)' })))); openProject(db.list.length - 1); toast('Копия создана'); },
+  del() { if (!confirm(`Удалить проект «${S.name}» с этого устройства?`)) return; db.list.splice(db.cur, 1); if (!db.list.length) db.list.push(normal({})); openProject(0); },
+  save() { download(fileName('.json'), JSON.stringify(S, null, 1), 'application/json'); },
+  load() { $('#file').click(); },
+  csv() { if (R.fatal) return toast('Сначала исправьте размеры'); const q = (x) => `"${String(x).replace(/"/g, '""').replace(/^([=+@-])/, "'$1")}"`, num = (x, k = 2) => String(+x.toFixed(k)).replace('.', ','); download(fileName('.csv'), '\ufeff' + [['Раздел', 'Позиция', 'Характеристики', 'Купить', 'Количество', 'Единица', 'Цена', 'Сумма'].map(q).join(';'), ...R.items.map((i) => [q(i.group), q(i.name), q(i.spec), q(i.buy), num(i.units[i.unit], 3), q(i.unit), num(i.price), num(i.cost)].join(';')), `;;;;;;"Итого";${num(R.cost)}`].join('\r\n'), 'text/csv'); },
+  async share() { if (R.fatal) return toast('Сначала исправьте размеры'); const t = listText(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Список скопирован'); } } catch (e) { if (e.name !== 'AbortError') toast('Не получилось скопировать. Скачайте таблицу.'); } },
+  print() { if (R.fatal) return toast('Сначала исправьте размеры'); const keep = layer; let h = `<h1>${esc(S.name)}</h1><p>Стены ${m2(R.sWalls)}, потолок ${m2(R.sCeil)}, вместе ${m2(R.sWalls + R.sCeil)}, объём ${fmt(R.volume / 1e9, 2)} м³</p>`; layer = 'lin'; h += viewDraw(680, true); layer = keep; $('#print').innerHTML = h + viewMat(true); window.print(); },
+};
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { $('#menu').open = false; acts[b.dataset.act](); } else if (!e.target.closest('#menu')) $('#menu').open = false; });
+$('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!isObj(d) || !isObj(d.room)) throw 0; db.list.push(normal(d)); openProject(db.list.length - 1); toast('Проект открыт'); } catch { toast('Это не файл проекта сауны'); } });
+let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (innerWidth > 900 && tab === 'data') tab = 'draw'; if (tab !== 'mat') later(); });
+if (innerWidth <= 900) tab = 'data';
+all();
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+</script>
+</body>
+</html>
