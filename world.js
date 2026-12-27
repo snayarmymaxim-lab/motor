@@ -86,7 +86,7 @@ const World = (() => {
   }
   const rampPark = [
     [0, 45, 0, 10, 6, 2.6], [34, 0, Math.PI / 2, 11, 7, 3.2], [-52, 24, Math.PI, 18, 10, 5.4], [30, -52, -2.3, 9, 5, 2.2],
-    [-30, -48, 2.4, 12, 6, 3.4], [72, 58, .8, 14, 8, 4.4]];
+    [-30, -48, 2.4, 12, 6, 3.4], [60, 48, .8, 14, 8, 4.4]];
   const mk = (x, z, a, L, W, h) => ({ x, z, a, L, W, h, s: Math.sin(a), c: Math.cos(a) });
   function makeRamps(cx, cz) {
     const out = [], x0 = cx * CH, z0 = cz * CH, inside = (x, z) => x >= x0 && x < x0 + CH && z >= z0 && z < z0 + CH;
@@ -185,6 +185,8 @@ const World = (() => {
         pc=mix(pc,vec3(1.,.72,.12),1.-smoothstep(.3,.3+aa,abs(rr-${PARK - 3}.)));
         float gridl=min(abs(fract(vW.x/12.)-.5),abs(fract(vW.z/12.)-.5))*12.;
         pc=mix(pc,asph*1.5,1.-smoothstep(.05,.05+aa,gridl));
+        pc=mix(pc,asph*.8,(1.-smoothstep(10.,10.+aa,abs(rr-107.)))*.75);
+        pc=mix(pc,vec3(.95),1.-smoothstep(.3,.3+aa,abs(rr-97.)));
         float kerb=smoothstep(${PARK}.-aa,${PARK}.+aa,rr)*(1.-smoothstep(${PARK + 2}.-aa,${PARK + 2}.+aa,rr))*(1.-road);
         col=mix(col,pc,pk);
         col=mix(col,mix(vec3(.9,.1,.08),vec3(.95),step(.5,fract(atan(vW.z,vW.x)*38.))),kerb);
@@ -299,7 +301,7 @@ const World = (() => {
   // Группы предметов: ящики, конусы, бочки, кегли
   function groupsAt(x, z) {
     const out = [], add = (key, gx, gz, a, kind) => { if (stripDist(gx, gz) > 25 && Math.hypot(gx - x, gz - z) < 210) out.push({ key, x: gx, z: gz, a, kind }); };
-    add('p1', 60, -28, .6, 0); add('p2', -70, -20, 0, 1); add('p3', 8, -78, 0, 3); add('p4', -10, 92, 1, 2); add('p5', 88, 10, 2, 0); add('p6', -84, 50, 0, 3);
+    add('p1', 60, -28, .6, 0); add('p2', -70, -20, 0, 1); add('p3', 8, -78, 0, 3); add('p4', -10, 74, 1, 2); add('p5', 79, 10, 2, 0); add('p6', -68, 40, 0, 3);
     for (let ax = 0; ax < 2; ax++) {
       const al = ax ? x : z, ac = ax ? z : x, k = Math.round(ac / ROAD);
       for (let j = Math.floor(al / 160) - 1; j <= Math.floor(al / 160) + 2; j++) {
