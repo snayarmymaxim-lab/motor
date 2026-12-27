@@ -39,7 +39,7 @@ function audioOn() { // вызывается из нажатия: телефон
     for (const p of pool) { p.gain = ctx.createGain(); ctx.createMediaElementSource(p.el).connect(p.gain).connect(ctx.destination); p.el.muted = false; }
   }
   if (ctx.state !== 'running') ctx.resume();
-  for (const p of pool) if (!p.free && p.media) { p.free = true; p.el.play().then(() => { if (!playing || active !== p) p.el.pause(); }).catch(() => { p.free = false; }); }
+  for (const p of pool) if (!p.free && p.media) { p.free = true; p.el.play().then(() => { if (!playing || active !== p) { p.el.pause(); if (p.ready) seekEl(p, p.at); } }).catch(() => { p.free = false; }); }
   for (const s of P.songs) { const e = songEl(s); if (!e.free) { e.free = true; e.el.play().then(() => { if (!playing || !e.on) e.el.pause(); }).catch(() => { e.free = false; }); } }
 }
 function songEl(s) {
@@ -74,6 +74,7 @@ function draw() {
     const p = playing && active && active.clip === x.c.id ? active : playerFor(x), el = p.el;
     if (!playing) { active = p; seekEl(p, edge != null ? edge : srcTime(x, t)); }
     if (el.readyState >= 2 && el.videoWidth && !el.seeking) { gl.upload(el, el.videoWidth, el.videoHeight); x.c.shown = undefined; }
+    else if (playing) return; // новый кусок ещё просыпается: держим прошлый кадр, а не чёрный
     else { ready = still && still.id === m.id && (gl.upload(still.c, still.c.width, still.c.height), true); if (!playing) askStill(m, edge != null ? edge : srcTime(x, t)); if (!ready && gl.hasSrc && drawn === m.id) ready = true; }
   }
   if (ready) drawn = m.id; else { gl.clear(); return; }
@@ -104,35 +105,56 @@ function syncSongs(run) {
     e.on = inside;
   }
 }
+// Время ведут часы, а не видео: песня идёт ровно, даже если следующий кусок замешкался.
+let rolling = false, began = 0;
+function prep(x, keep) { const p = playerFor(x, keep); p.el.pause(); p.roll = false; p.ready = x.c.id; p.at = x.c.in; if (p.gain) p.gain.gain.value = 0; seekEl(p, x.c.in); return p; }
+function follow(p, x, now) { // видео догоняет часы: чуть быстрее или медленнее, без перемотки
+  const el = p.el; if (el.seeking || p.want != null || el.readyState < 2 || el.ended) return;
+  if (el.paused) el.play().catch(() => {});
+  const err = (x.c.in + (t - x.start) * x.c.speed - el.currentTime) / x.c.speed;
+  if (Math.abs(err) > .5) { if (now - (p.jump || 0) > 1500) { p.jump = now; seekEl(p, Math.min(x.c.out - .01, srcTime(x, t) + .1 * x.c.speed)); } return; }
+  p.chase = Math.abs(err) > (p.chase ? .015 : .05);
+  const rate = x.c.speed * (p.chase ? 1 + clamp(err, -.08, .08) : 1); if (Math.abs(el.playbackRate - rate) > .004) el.playbackRate = rate;
+}
 function play() {
   if (!P.clips.length || playing || busyExport) return;
   if (t >= total(P) - .05) t = 0;
-  playing = true; still = null; audioOn(); clock = performance.now(); active = null;
+  playing = true; still = null; active = null; rolling = false; began = clock = performance.now();
+  for (const p of pool) { p.ready = null; p.roll = false; }
+  { const L = layout(P), i = L.findIndex((q) => q.c.id === at(P, t).c.id), v = (q) => q && media.get(q.c.media).kind === 'video', cur = v(L[i]) ? playerFor(L[i]) : null; if (cur) seekEl(cur, srcTime(L[i], t)); if (v(L[i + 1])) prep(L[i + 1], cur); }
+  audioOn(); // оба плеера уже заряжены, поэтому телефон разрешит звук сразу обоим
   playIcon(); raf = requestAnimationFrame(tick);
 }
-function pause() { if (!playing) return; playing = false; cancelAnimationFrame(raf); for (const p of pool) p.el.pause(); syncSongs(false); playIcon(); scrollToT(); draw(); }
+function pause() { if (!playing) return; playing = false; cancelAnimationFrame(raf); for (const p of pool) { p.el.pause(); p.roll = false; p.ready = null; } syncSongs(false); playIcon(); scrollToT(); draw(); }
 function playIcon() { $('play').firstElementChild.firstElementChild.setAttribute('href', playing ? '#i-pause' : '#i-play'); $('play').setAttribute('aria-label', playing ? 'Пауза' : 'Играть'); }
 $('play').onclick = () => playing ? pause() : play();
 function tick(now) {
   if (!playing) return;
-  const dt = Math.min(.1, (now - clock) / 1000); clock = now;
-  const T = total(P); let x = at(P, t), run = true;
-  if (media.get(x.c.media).kind === 'image') { if (active) { active.el.pause(); active = null; } t += dt; }
+  const dt = clamp((now - clock) / 1000, 0, 1); clock = now;
+  const T = total(P); if (rolling) t += dt;
+  if (t >= T - .001) { t = T; pause(); return; }
+  const x = at(P, t), isImg = media.get(x.c.media).kind === 'image';
+  if (isImg) { if (active) { active.el.pause(); active = null; } rolling = true; }
   else {
     if (!active || active.clip !== x.c.id) {
       const old = active, p = playerFor(x); if (old && old !== p) old.el.pause();
-      active = p; seekEl(p, srcTime(x, t)); p.el.play().catch(() => {});
+      active = p; p.chase = false; if (p.el.playbackRate !== x.c.speed) p.el.playbackRate = x.c.speed;
+      if (!p.roll) seekEl(p, srcTime(x, t)); p.roll = false; p.ready = null; if (p.el.paused) p.el.play().catch(() => {});
     }
-    const el = active.el; active.gain.gain.value = x.c.vol * clipFade(x, t);
-    if (el.ended || (el.duration && el.currentTime >= el.duration - .001)) t += dt;
-    else if (el.seeking || el.readyState < 3 || active.want != null) run = false;
-    else { if (el.paused) el.play().catch(() => {}); t = clamp(x.start + (el.currentTime - x.c.in) / x.c.speed, x.start, x.end); }
-    if (t >= x.end - .008) t = x.end;
+    const p = active, el = p.el; p.gain.gain.value = x.c.vol * clipFade(x, t);
+    if (!rolling) { // самый старт: ждём, пока картинка тронется
+      if (!el.seeking && p.want == null && !el.paused && el.readyState >= 3 && el.currentTime > srcTime(x, t) + .001) { rolling = true; t = clamp(x.start + (el.currentTime - x.c.in) / x.c.speed, x.start, x.end - .001); }
+      else if (now - began > 1500) rolling = true;
+    } else follow(p, x, now);
   }
-  const L = layout(P), i = L.findIndex((q) => q.c.id === x.c.id), nx = L[i + 1];
-  if (nx && x.end - t < 3 && media.get(nx.c.media).kind === 'video' && !pool.some((p) => p !== active && p.clip === nx.c.id)) { const p = playerFor(nx, active); p.el.pause(); seekEl(p, nx.c.in); }
-  if (t >= T - .001) { t = T; pause(); return; }
-  syncSongs(run); draw(); scrollToT(); raf = requestAnimationFrame(tick);
+  const L = layout(P), i = L.findIndex((q) => q.c.id === x.c.id), nx = L[i + 1], left = x.end - t;
+  if (nx && media.get(nx.c.media).kind === 'video' && rolling) {
+    let p = pool.find((q) => q !== active && q.ready === nx.c.id);
+    if (!p && (t - x.start > .4 || left < 2)) p = prep(nx, active);
+    // Будим следующий кусок заранее, почти стоя на месте, чтобы на стыке он уже шёл.
+    if (p && left < .45 && !p.roll && !p.el.seeking && p.want == null && p.el.readyState >= 2) { p.roll = true; p.gain.gain.value = 0; p.el.playbackRate = .1; p.el.play().catch(() => {}); }
+  }
+  syncSongs(rolling); draw(); scrollToT(); raf = requestAnimationFrame(tick);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -243,7 +265,7 @@ async function addVisual(files) {
   if (start) { pps = clamp((tl.clientWidth || innerWidth) * .8 / total(P), 4, 80); t = 0; } else t = layout(P)[pos].start;
   sel = null; panel = null; commit();
   const v = made.find((m) => m.kind === 'video'); if (v) toast(`${v.w}×${v.h}, ${Math.round(v.fps)} кадров/с`);
-  for (const m of made) await makeThumbs(m, drawTimeline).catch((e) => console.warn(e));
+  for (const m of made) await makeThumbs(m, drawTimeline, async () => { while (playing || busyExport) await new Promise((r) => setTimeout(r, 300)); }).catch((e) => console.warn(e));
 }
 async function addSongs(files) {
   if (!P.clips.length) { toast('Сначала добавь видео или фото, потом музыку.'); return; }

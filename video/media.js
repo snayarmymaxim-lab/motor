@@ -36,7 +36,7 @@ export async function openVisual(file) {
   return m;
 }
 
-export async function makeThumbs(m, onthumb) {
+export async function makeThumbs(m, onthumb, idle) {
   if (m.kind !== 'video') return;
   const input = new Input({ source: new BlobSource(m.file), formats: ALL_FORMATS });
   try {
@@ -49,6 +49,7 @@ export async function makeThumbs(m, onthumb) {
       const c = document.createElement('canvas'); c.width = r.canvas.width; c.height = r.canvas.height; c.getContext('2d').drawImage(r.canvas, 0, 0);
       m.thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) });
       if (i % 5 === 0 || i === n) onthumb();
+      await idle(); // во время просмотра не отнимаем силы у плеера
     }
   } finally { input.dispose(); }
 }
