@@ -10,6 +10,8 @@ const GEARS = [0, .2, .34, .5, .68, .85, 1], GEARF = [0, 1.35, 1.2, 1.06, .95, .
 const pull = (acc, vmax, gear, v) => { const r = Math.max(0, v) / vmax; return acc * GEARF[gear] * Math.max(0, Math.min(1, (1 - r) * 14)) * (1 - .35 * r); };
 const NITRO = 5, NITRO_T = 5, NITRO_WAIT = 60, OVER = (d) => Math.min(14, d * .48); // во сколько раз, сколько секунд, перезарядка, торможение после нитро
 
+const REAL = 250 / 300; // на приборах 300, а по миру машина едет как на 250. Метры и разгон уменьшены так же, поэтому все цифры прежние
+const realStats = (s) => ({ ...s, vmax: s.vmax * REAL, acc: s.acc * REAL });
 class Bot { // соперник: та же формула разгона, едет по своей полосе
   constructor(stats, skill, lane, nitroAt) { this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
   step(dt, t) {
@@ -56,7 +58,7 @@ class Car {
   }
   step(dt) {
     const { in: I, stats: S, X, Y, Z } = this; this.axes();
-    this.nitro = this.hot ? 0 : Math.max(0, this.nitro - dt); const boost = this.nitro > 0 ? NITRO : 1, vmax = S.vmax * boost, acc = S.acc * boost;
+    this.nitro = this.hot ? 0 : Math.max(0, this.nitro - dt); const boost = this.nitro > 0 ? NITRO : 1, vmax = S.vmax * boost, acc = S.acc * boost * (1 + (1 / REAL - 1) * Math.max(0, Math.min(1, Z.y * 5))); // в гору тянет как раньше
     const vz = this.v.dot(Z), vx = this.v.dot(X), sp = this.v.length(); this.speed = sp;
     this.beta = sp > 3 ? Math.atan2(vx, Math.abs(vz) + .01) : 0;
     const fwd = vz > -1, ground2 = this.wh[2].on || this.wh[3].on;
@@ -198,7 +200,7 @@ class Car {
         const c = this.t[1].crossVectors(Y, n), q = this.t[2].copy(this.w).addScaledVector(Y, -this.w.dot(Y)); this.w.addScaledVector(c, dt * 90).addScaledVector(q, -Math.min(1, dt * 12));
       }
     }
-    if (sp > 700) this.v.multiplyScalar(700 / sp);
+    if (sp > 700 * REAL) this.v.multiplyScalar(700 * REAL / sp);
     const wl = this.w.length(); if (wl > 12) this.w.multiplyScalar(12 / wl);
     this.grounded = on;
 

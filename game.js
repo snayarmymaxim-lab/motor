@@ -68,7 +68,7 @@ const full = (e) => ENGINE.every((p) => e.parts[p]), mounted = () => save.engine
 let toastT; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 2600); };
 const el = (tag, cls, txt, fn) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (fn) e.onclick = fn; return e; };
 function modal(t, p, btns) { $('code')?.remove(); $('mt').textContent = t; $('mp').textContent = p; $('mb').replaceChildren(...btns.map(([l, f, c]) => el('button', c, l, () => { $('modal').hidden = true; f && f(); }))); $('modal').hidden = false; }
-function restat() { stats = calcStats(save.lv, mounted().length || 1, have()); phys.stats = stats; $('gmoney').textContent = fmt(save.money); }
+function restat() { stats = calcStats(save.lv, mounted().length || 1, have()); phys.stats = realStats(stats); $('gmoney').textContent = fmt(save.money); }
 function refresh() { restat(); dress(car, save); poseWing(car, save.wing, 1); refreshStand(); }
 function refreshStand() {
   while (show.children.length) { const o = show.children[0]; show.remove(o); o.traverse((m) => m.isMesh && m.geometry.dispose()); }
@@ -221,7 +221,7 @@ $('go').onclick = () => {
   if (!mounted().length) { tab('bay'); toast('Поставь мотор под капот'); return; } if (!save.bat) { tab('bay'); toast('Поставь аккумулятор'); return; } drive();
 };
 function drive() {
-  sound(); $('garage').hidden = true; $('hud').hidden = false; $('toast').classList.remove('g', 'show'); mode = 'drive'; out.add(car.root);  phys.auto = save.auto; phys.stats = stats; trip = 0; $('trip').textContent = ''; T.reset(); buildGauges(); camYaw = 0; car.hood.visible = !save.hoodOff; car.bay.visible = save.hoodOff; car.hood.rotation.x = 0; place(0, -12); hudM();
+  sound(); $('garage').hidden = true; $('hud').hidden = false; $('toast').classList.remove('g', 'show'); mode = 'drive'; out.add(car.root);  phys.auto = save.auto; phys.stats = realStats(stats); trip = 0; $('trip').textContent = ''; T.reset(); buildGauges(); camYaw = 0; car.hood.visible = !save.hoodOff; car.bay.visible = save.hoodOff; car.hood.rotation.x = 0; place(0, -12); hudM();
   $('bAuto').textContent = save.auto ? 'АКП' : 'МКП'; $('gears').hidden = save.auto; $('stick').hidden = false; wingOut = true; wingK = 1; $('bWing').hidden = save.wing !== 'small'; if (save.intro !== 4) { save.intro = 4; persist(); modal('Как играть', 'Слева руль, справа педали. Газ, руль и короткий ручник: машина уйдёт боком. Дальше держи газ и веди занос стиком, можно перекладывать из стороны в сторону.\nКнопка «Трасса» переносит на ровную прямую, там замер разгона и гонки с соперниками.\nВ воздухе тяни стик: в стороны крутит бочку, вверх и вниз сальто.\nДеньги дают за прыжки, перевороты, занос и сбитые предметы.\nНитро: 5 секунд, впятеро быстрее, потом 60 секунд перезарядки. С газа можно сдвинуть палец прямо на нитро, газ не отпустится.\nСпойлеры выбираются в гараже, вкладка «Вид»: они меняют всю езду. Со спойлером по кольцу можно ездить на любой скорости: наклони стик внутрь круга и держи.\nЕсли долго держать мотор в отсечке, он перегреется и заглохнет, пока сам не остынет. Детали при этом целы.', [['Поехали', null, 'main']]); }
 }
 $('bGarage').onclick = () => { race.stop(); T.bank(); if (trip) toast('За выезд заработано ' + fmt(trip)); enterGarage(); };
@@ -236,11 +236,11 @@ const race = {
   on: false, t: 0, bots: [], gate: null,
   menu() { modal('Гонка', 'Три соперника, прямая трасса. На старте нитро у всех полное. Уровень соперников: ' + (save.rank + 1) + '.', [...Object.keys(PRIZE).map((d) => [(d < 1000 ? d + ' м' : d / 1000 + ' км') + ': ' + fmt(PRIZE[d] * income(save.lv)), () => this.start(+d)]), ['Не сейчас', null]]); },
   start(d) {
-    T.bank(); this.stop(); place(LANE[0], -3); nWait = 0; $('bRace').hidden = true; this.on = true; this.d = d; this.t = -3.5; this.n = 9; const r = save.rank, top = .86 + .012 * Math.min(r, 18);
-    this.bots = ['#ffc821', '#2fc45f', '#8a4dff'].map((c, i) => { const b = new Bot(stats, top - i * .05 + (Math.random() - .5) * .02, LANE[i + 1], Math.max(.1, 1.3 - r * .07) + Math.random() * .8 + i * .5), m = buildBot(c); out.add(m.root); return Object.assign(b, { m, name: NAMES[i] }); });
+    T.bank(); this.stop(); place(LANE[0], -3); nWait = 0; $('bRace').hidden = true; this.on = true; this.d = d; this.end = d * REAL; this.t = -3.5; this.n = 9; const r = save.rank, top = .86 + .012 * Math.min(r, 18);
+    this.bots = ['#ffc821', '#2fc45f', '#8a4dff'].map((c, i) => { const b = new Bot(realStats(stats), top - i * .05 + (Math.random() - .5) * .02, LANE[i + 1], Math.max(.1, 1.3 - r * .07) + Math.random() * .8 + i * .5), m = buildBot(c); out.add(m.root); return Object.assign(b, { m, name: NAMES[i] }); });
     const g = this.gate = new THREE.Group(), M = (c) => new THREE.MeshLambertMaterial({ color: c }); for (const x of [-15.5, 15.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.6, 8, .6), M('#ff4636')); p.position.set(x, 4, 0); g.add(p); }
     for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { const q = new THREE.Mesh(new THREE.BoxGeometry(1.94, .9, .3), M((i + j) % 2 ? '#ffffff' : '#1a2350')); q.position.set(-14.5 + i * 1.94, 7 + j * .9, 0); g.add(q); }
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(28, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); f.position.y = .03; g.add(f); g.position.set(World.STRIP.x, 0, d); out.add(g); this.pose(0);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(28, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); f.position.y = .03; g.add(f); g.position.set(World.STRIP.x, 0, this.end); out.add(g); this.pose(0);
   },
   stop() { for (const b of this.bots) out.remove(b.m.root); if (this.gate) { out.remove(this.gate); this.gate.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); } this.bots = []; this.gate = null; this.on = false; $('count').textContent = ''; $('run').hidden = true; },
   pose(dt) { for (const b of this.bots) { b.m.root.position.set(b.x, World.terrain(b.x, b.z).y + .62, b.z); b.m.root.rotation.y = Math.atan2(b.vx, Math.max(b.v, 8)); b.m.body.rotation.x = -clamp(b.a * .004, -.03, .06); for (const w of b.m.wheels) w.rotation.x += b.v / .34 * dt; b.m.flame.visible = b.nitro; if (b.nitro) b.m.flame.userData.tick(last * .001 + b.lane); } },
@@ -249,11 +249,11 @@ const race = {
     if (this.t < 0) { const k = Math.min(3, Math.ceil(-this.t)); if (k !== this.n) { this.n = k; c.textContent = k; blip(440); } return; }
     if (t0 < 0) { c.textContent = 'Старт!'; blip(880); } if (this.t > .9) c.textContent = '';
     for (let l = dt; l > 0; l -= .02) for (const b of this.bots) b.step(Math.min(l, .02), this.t);
-    for (const b of this.bots) { if (Math.abs(b.z - phys.p.z) < 6 && Math.abs(b.x - phys.p.x) < 4) for (const k of [-1.2, 0, 1.2]) { const h = phys.hitRound(b.x, World.terrain(b.x, b.z).y + .5, b.z + k, .85); if (!h) continue; h.n.y *= .2; h.n.normalize(); const vn = -(phys.v.x - b.vx) * h.n.x - phys.v.y * h.n.y - (phys.v.z - b.v) * h.n.z; if (vn > 0) { const j = vn * .55; phys.v.addScaledVector(h.n, j); b.vx -= h.n.x * j; b.v = Math.max(0, b.v - h.n.z * j); if (vn > 2) thump(vn * .05); } phys.p.addScaledVector(h.n, h.pen * .5); b.x -= h.n.x * h.pen * .5; } if (b.z >= this.d && !b.end) b.end = this.t; }
+    for (const b of this.bots) { if (Math.abs(b.z - phys.p.z) < 6 && Math.abs(b.x - phys.p.x) < 4) for (const k of [-1.2, 0, 1.2]) { const h = phys.hitRound(b.x, World.terrain(b.x, b.z).y + .5, b.z + k, .85); if (!h) continue; h.n.y *= .2; h.n.normalize(); const vn = -(phys.v.x - b.vx) * h.n.x - phys.v.y * h.n.y - (phys.v.z - b.v) * h.n.z; if (vn > 0) { const j = vn * .55; phys.v.addScaledVector(h.n, j); b.vx -= h.n.x * j; b.v = Math.max(0, b.v - h.n.z * j); if (vn > 2) thump(vn * .05); } phys.p.addScaledVector(h.n, h.pen * .5); b.x -= h.n.x * h.pen * .5; } if (b.z >= this.end && !b.end) b.end = this.t; }
     this.pose(dt); const z = phys.p.z, pos = 1 + this.bots.filter((b) => b.end || b.z > z).length;
-    if (frames % 5 === 0) R.show([['Место', pos + ' из 4'], ['До финиша', Math.max(0, Math.round(this.d - z)) + ' м'], ['Время', this.t]]);
+    if (frames % 5 === 0) R.show([['Место', pos + ' из 4'], ['До финиша', Math.max(0, Math.round((this.end - z) / REAL)) + ' м'], ['Время', this.t]]);
     if (World.stripDist(phys.p.x, z) > 60) { this.stop(); toast('Гонка отменена: ты уехал с трассы'); return; }
-    if (z >= this.d || this.bots.every((b) => b.end && this.t - b.end > 12)) this.finish(z >= this.d ? pos : 4);
+    if (z >= this.end || this.bots.every((b) => b.end && this.t - b.end > 12)) this.finish(z >= this.end ? pos : 4);
   },
   finish(pos) {
     const base = PRIZE[this.d] * [1, .4, .15, 0][pos - 1], d = this.d, got = Math.round(base * income(save.lv) / 5) * 5, time = this.t.toFixed(2), win = this.bots.filter((b) => b.end).sort((a, b) => a.end - b.end).map((b) => b.name); T.bank();
@@ -266,10 +266,10 @@ $('bRace').onclick = () => race.menu();
 const R = {
   off() { this.on = this.arm = false; $('run').hidden = true; },
   tick(dt) {
-    if (race.on) return; const v = phys.speed * 3.6; if (frames % 10 === 0) { $('bRace').hidden = v > 12; this.s = atStrip(); if (!this.s && this.on) this.off(); } if (!this.s) return;
+    if (race.on) return; const v = phys.speed * 3.6 / REAL; if (frames % 10 === 0) { $('bRace').hidden = v > 12; this.s = atStrip(); if (!this.s && this.on) this.off(); } if (!this.s) return;
     if (v < 1.5) { if (!this.arm) { this.arm = true; this.on = false; this.show([['Замер', 'жми газ']]); } return; }
     if (this.arm) { this.arm = false; this.on = true; this.t = this.top = 0; this.m = {}; this.x = phys.p.x; this.z = phys.p.z; }
-    if (!this.on) return; this.t += dt; this.top = Math.max(this.top, v); const d = Math.hypot(phys.p.x - this.x, phys.p.z - this.z), m = this.m;
+    if (!this.on) return; this.t += dt; this.top = Math.max(this.top, v); const d = Math.hypot(phys.p.x - this.x, phys.p.z - this.z) / REAL, m = this.m;
     for (const k of [100, 200, 300]) if (v >= k && !m[k]) m[k] = this.t; for (const k of [402, 1000]) if (d >= k && !m['d' + k]) m['d' + k] = this.t;
     if (frames % 6 === 0) this.show([['Время', this.t], ['0–100', m[100]], ['0–200', m[200]], ['0–300', m[300]], ['402 м', m.d402], ['1 км', m.d1000], ['Максимум', Math.round(this.top) + ' км/ч']].filter((q) => q[1]));
   },
@@ -337,8 +337,8 @@ const T = {
       this.pitch += w.dot(c.X) * dt; this.roll += w.dot(c.Z) * dt; this.yaw += flying ? w.dot(c.Y) * dt : 0;
       const F = 5.6; if (Math.abs(this.pitch) > F) { pay(this.air > .5 ? (this.pitch > 0 ? 'Сальто вперёд' : 'Сальто назад') : 'Кувырок', this.air > .5 ? 500 : 250); this.pitch -= Math.sign(this.pitch) * 6.283; } if (Math.abs(this.roll) > F) { pay(this.air > .5 ? 'Бочка' : 'Переворот', this.air > .5 ? 400 : 200); this.roll -= Math.sign(this.roll) * 6.283; } if (Math.abs(this.yaw) > F) { pay('Вертушка', 300); this.yaw -= Math.sign(this.yaw) * 6.283; }
       this.g = 0;
-    } else if (this.t) { this.g += dt; if (this.g > .12) { const d = Math.hypot(c.p.x - this.x, c.p.z - this.z); if (this.air > .55 && d > 6) pay((this.ramp ? 'Трамплин ' : 'Полёт ') + Math.round(d) + ' м', this.air * 70 + d * 3 + (this.ramp ? 120 : 0)); this.t = 0; } }
-    const b = Math.abs(c.beta); if (c.grounded > 2 && b > .3 && b < 1.7 && c.speed > 7) { this.drift += c.speed * Math.min(1, b) * dt * 5; this.dt = 0; } else if (this.drift && !c.drift && (this.dt += dt) > .7) { if (this.drift > 20) pay('Занос', this.drift); this.drift = 0; }
+    } else if (this.t) { this.g += dt; if (this.g > .12) { const d = Math.hypot(c.p.x - this.x, c.p.z - this.z) / REAL; if (this.air > .55 && d > 6) pay((this.ramp ? 'Трамплин ' : 'Полёт ') + Math.round(d) + ' м', this.air * 70 + d * 3 + (this.ramp ? 120 : 0)); this.t = 0; } }
+    const b = Math.abs(c.beta); if (c.grounded > 2 && b > .3 && b < 1.7 && c.speed > 7) { this.drift += c.speed / REAL * Math.min(1, b) * dt * 5; this.dt = 0; } else if (this.drift && !c.drift && (this.dt += dt) > .7) { if (this.drift > 20) pay('Занос', this.drift); this.drift = 0; }
     $('drift').textContent = this.drift > 20 ? 'Боком ' + Math.round(this.drift * income(save.lv)) : '';
     if (this.junk && (this.jt += dt) > .9) { pay('Погром', this.junk); this.junk = 0; }
     this.still = c.speed < 1.5 && (c.Y.y < .55 || c.grounded < 2) ? this.still + dt : 0; $('bFlip').hidden = this.still < 1.1;
@@ -447,7 +447,7 @@ function camera(dt) {
   cam.position.copy(cp); if (shake > .01) cam.position.add(v1.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(shake)); cam.lookAt(c.p.x + Math.sin(camYaw) * 2.2, c.p.y + .75, c.p.z + Math.cos(camYaw) * 2.2);
 }
 function hud() {
-  const kmh = phys.speed * 3.6; gS.set(kmh, Math.round(kmh)); const g = phys.reverse ? 'R' : phys.gear; gT.set(phys.rpm * 7.6, g); const t = $('temp').firstElementChild; t.style.height = phys.heat * 97 + '%'; t.style.background = phys.heat > .75 ? '#ff4636' : phys.heat > .45 ? '#ffc821' : '#39b5f2'; $('fireglow').style.opacity = phys.hot ? .45 + Math.sin(last * .008) * .2 : 0;
+  const kmh = phys.speed * 3.6 / REAL; gS.set(kmh, Math.round(kmh)); const g = phys.reverse ? 'R' : phys.gear; gT.set(phys.rpm * 7.6, g); const t = $('temp').firstElementChild; t.style.height = phys.heat * 97 + '%'; t.style.background = phys.heat > .75 ? '#ff4636' : phys.heat > .45 ? '#ffc821' : '#39b5f2'; $('fireglow').style.opacity = phys.hot ? .45 + Math.sin(last * .008) * .2 : 0;
 }
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw || .016, .001, .05); frames++;

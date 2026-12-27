@@ -245,7 +245,7 @@ const World = (() => {
     inst(treeA, sc.trees.filter((o) => !o.round), tm); inst(treeB, sc.trees.filter((o) => o.round), tm);
     inst(rockG, sc.rocks, (o) => mt.compose(new THREE.Vector3(o.x, o.y + o.r * .25, o.z), qt.setFromAxisAngle(new THREE.Vector3(.3, .9, .1).normalize(), o.a), new THREE.Vector3(o.r, o.r * .8, o.r)));
     for (const r of heights(cx, cz).ramps) grp.add(rampMesh(r));
-    if (cx === Math.floor(STRIP.x / CH)) for (let z = Math.ceil(z0 / 500) * 500; z < z0 + CH; z += 500) if (z >= 0) grp.add(board(z));
+    if (cx === Math.floor(STRIP.x / CH)) for (let m = Math.max(0, Math.ceil(z0 / REAL / 500)) * 500; m * REAL < z0 + CH; m += 500) grp.add(board(m));
     return { grp, fine, sc, geo };
   }
   function board(z) { // щит с расстоянием сбоку от трассы, проехать мимо ничего не мешает
@@ -253,7 +253,7 @@ const World = (() => {
     g.fillStyle = '#fff'; g.font = '900 60px Rubik,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z ? (z < 1000 ? z + ' м' : z / 1000 + ' км') : 'Старт', 128, 68);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const o = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.5).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t })); m.position.y = 5; m.userData.own = true;
     const back = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, .2).translate(0, 5, .15), World.matV2 || (World.matV2 = new THREE.MeshLambertMaterial({ color: '#dfe6f0' }))); o.add(m, back);
-    for (const k of [-3, 3]) o.add(new THREE.Mesh(new THREE.BoxGeometry(.3, 3, .3).translate(k, 1.4, .15), World.matV2)); o.position.set(STRIP.x + 23, H(STRIP.x + 23, z), z); return o;
+    for (const k of [-3, 3]) o.add(new THREE.Mesh(new THREE.BoxGeometry(.3, 3, .3).translate(k, 1.4, .15), World.matV2)); o.position.set(STRIP.x + 23, H(STRIP.x + 23, z * REAL), z * REAL); return o;
   }
   function rampMesh(r) {
     const P = [], C = [], S = 12, A = new THREE.Color('#ffb813'), B = new THREE.Color('#ff5a36'), D = new THREE.Color('#5b3a8c');
