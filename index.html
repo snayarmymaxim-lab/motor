@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Нарисуй мотор</title>
+<meta name="claude:search" content="3D-игра про машину для телефона на русском. Игрок рисует пальцем детали двигателя, собирает мотор по шагам, раскладывает моторы под капотом и катается по открытой карте с горами и трамплинами, а на ровной трассе замеряет разгон. Есть дрифт, перевороты, деньги за трюки, прокачка, перегрев и пожар. Яркий мультяшный вид. Гараж-симулятор, автопесочница, car sandbox, drift and stunt game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Мотор"><meta name="theme-color" content="#ffc821">
+<style>#inst{position:fixed;inset:0;z-index:20;background:#ffc821;color:#1a2350;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;overflow:auto;touch-action:auto}#inst img{width:96px;border-radius:22px}#inst ol{margin:0;padding-left:22px;font-size:17px;line-height:1.5;max-width:400px}</style></head>
+<body><div id="root">
+<canvas id="gl"></canvas>
+<div id="load"><h1>Нарисуй мотор</h1><p id="loadt">Загружаю игру…</p><i><b id="loadb"></b></i></div>
+
+<section id="hud" hidden>
+  <div id="fireglow"></div>
+  <div class="tl"><button id="bGarage" class="ib" aria-label="В гараж"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-4v-7H7v7H3z"/></svg></button><button id="bCam" class="ib" aria-label="Камера"><svg viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4v12H4z"/><circle cx="12" cy="13" r="3.6" fill="#1a2350"/></svg></button><button id="bAuto" class="ib t" aria-label="Коробка передач">АКП</button><button id="bTrack" class="ib t w">Трасса</button><button id="bSnd" class="ib" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16 8q3 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+  <div id="cash"><span id="money">0</span><small id="trip"></small></div>
+  <div id="run" hidden></div>
+  <div id="tricks"></div><div id="drift"></div>
+  <button id="bFlip" hidden>Перевернуть</button>
+  <button id="bExt" hidden><b id="extN">10</b><span>Потушить!</span></button>
+  <div id="stick"><i></i></div>
+  <div id="gauges"><svg id="tach" viewBox="0 0 120 120"></svg><svg id="speedo" viewBox="0 0 140 140"></svg><div id="temp"><i></i><span>Нагрев</span></div></div>
+  <div id="pedals"><button data-k="hand" class="pd h">Ручник</button><button data-k="brake" class="pd b">Тормоз</button><button data-k="gas" class="pd g">Газ</button></div>
+  <div id="gears" hidden><button data-g="1">+</button><button data-g="-1">−</button></div>
+</section>
+
+<section id="garage" hidden>
+  <header><nav id="tabs"><button data-t="build">Сборка</button><button data-t="bay">Капот</button><button data-t="up">Прокачка</button><button data-t="paint">Вид</button></nav><strong id="gmoney"></strong></header>
+  <div id="panel"></div>
+  <button id="go">Выезд</button>
+</section>
+
+<section id="draw" hidden>
+  <div id="dwrap"><canvas id="dc"></canvas></div>
+  <aside><h2 id="dt"></h2><p id="dh"></p>
+    <div class="row"><button id="dAdd" class="on">Контур</button><button id="dCut">Вырез</button></div>
+    <div class="row"><button id="dUndo">Назад</button><button id="dClr">Стереть</button></div>
+    <button id="dSmp">Взять образец</button><button id="dOk" class="main">Изготовить</button><button id="dX">Отмена</button></aside>
+</section>
+
+<section id="modal" hidden><div><h2 id="mt"></h2><p id="mp"></p><div class="row" id="mb"></div></div></section>
+<div id="toast" role="status"></div>
+</div>
+<script src="three.min.js"></script>
+<script src="world.js"></script><script src="physics.js"></script><script src="parts.js"></script><script src="car.js"></script><script src="game.js"></script>
+<div id="inst" hidden><img src="icon-180.png" alt=""><h2>Поставь игру на экран «Домой»</h2><ol><li>Нажми «Поделиться» (квадрат со стрелкой вверх). Она может быть за тремя точками.</li><li>Выбери «На экран „Домой“» и нажми «Добавить».</li><li>Открой игру с иконки один раз с интернетом. Дальше он не нужен.</li></ol><button id="instX">Играть прямо здесь</button></div>
+<script>
+{ // подсказка по установке на айфоне и сохранение игры для работы без интернета
+  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), box = document.getElementById('inst');
+  if (ios && !app) box.hidden = false;
+  document.getElementById('instX').onclick = () => { box.hidden = true; };
+  const say = (t) => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 5000); };
+  if ('serviceWorker' in navigator) { const first = !navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { if (first && (app || !ios)) say('Игра сохранена: можно играть без интернета'); }).catch(() => { if (app) say('Не удалось сохранить игру для работы без интернета'); }); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+</script>
+</body></html>

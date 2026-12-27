@@ -1,0 +1,210 @@
+// Физика машины: твёрдое тело, подвеска на лучах, дрифт, перевороты, коробка передач, перегрев.
+const G = 11.5;
+const V3 = () => new THREE.Vector3();
+const HULL = [[.86, -.36, 2], [-.86, -.36, 2], [.86, -.36, -2], [-.86, -.36, -2], [.86, .2, 2.05], [-.86, .2, 2.05], [.86, .32, -2.02], [-.86, .32, -2.02],
+  [.62, .76, .15], [-.62, .76, .15], [.62, .76, -.8], [-.62, .76, -.8], [.88, .1, 0], [-.88, .1, 0]];
+const WHEELS = [[.8, 0, 1.3], [-.8, 0, 1.3], [.8, 0, -1.28], [-.8, 0, -1.28]];
+const GEARS = [0, .2, .34, .5, .68, .85, 1], GEARF = [0, 1.35, 1.2, 1.06, .95, .86, .78];
+
+class Car {
+  constructor() {
+    this.p = V3(); this.v = V3(); this.w = V3(); this.q = new THREE.Quaternion();
+    this.im = 1; this.ii = new THREE.Vector3(1 / 1.7, 1 / 1.9, 1 / .55); // обратный момент инерции на единицу массы
+    this.stats = { vmax: 32, acc: 5.5, brake: 11, cool: 1 };
+    this.in = { steer: 0, pitch: 0, gas: 0, brake: 0, hand: 0 };
+    this.wh = WHEELS.map(() => ({ t: .62, comp: 0, on: false, spin: 0, slip: 0, x: V3(), n: V3() }));
+    this.X = V3(); this.Y = V3(); this.Z = V3(); this.t = [V3(), V3(), V3(), V3(), V3(), V3()];
+    this.reset(0, 0, 0);
+  }
+  reset(x, z, a) {
+    World.setNear(x, z); const y = World.ground(x, z).y;
+    this.p.set(x, y + .75, z); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+    this.steer = 0; this.gear = 1; this.rpm = .12; this.heat = 0; this.fire = 0; this.cut = 0; this.shift = 0; this.rmu = 1.5; this.drift = false; this.driftT = 0; this.gasT = 9; this.beta = 0; this.along = 0; this.lat = 0;
+    this.squat = 0; this.squatV = 0; this.air = 0; this.grounded = 4; this.hit = 0; this.speed = 0; this.reverse = false; this.limiter = false; this.lastRamp = null; this.rampT = 9;
+    this.axes();
+  }
+  axes() { this.X.set(1, 0, 0).applyQuaternion(this.q); this.Y.set(0, 1, 0).applyQuaternion(this.q); this.Z.set(0, 0, 1).applyQuaternion(this.q); }
+  invI(o) { // мировой вектор -> I^-1 * вектор
+    const a = o.dot(this.X) * this.ii.x, b = o.dot(this.Y) * this.ii.y, c = o.dot(this.Z) * this.ii.z;
+    return o.set(0, 0, 0).addScaledVector(this.X, a).addScaledVector(this.Y, b).addScaledVector(this.Z, c);
+  }
+  impulse(j, r) { this.v.add(j); const t = this.t[5].crossVectors(r, j); this.w.add(this.invI(t)); }
+  contact(r, n, pen, e, mu, corr = .35) { // удар корпуса о поверхность
+    const t = this.t, vp = t[0].crossVectors(this.w, r).add(this.v), vn = vp.dot(n);
+    this.p.addScaledVector(n, pen * corr);
+    if (vn >= 0) return 0;
+    const k = 1 + this.invI(t[1].crossVectors(r, n)).cross(r).dot(n), j = -(1 + (vn < -2 ? e : 0)) * vn / k;
+    const tg = t[2].copy(vp).addScaledVector(n, -vn), s = tg.length();
+    this.impulse(t[3].copy(n).multiplyScalar(j), r);
+    if (s > .01) { tg.multiplyScalar(1 / s); const kt = 1 + this.invI(t[1].crossVectors(r, tg)).cross(r).dot(tg); this.impulse(t[3].copy(tg).multiplyScalar(-Math.min(mu * j, s / kt)), r); }
+    return -vn;
+  }
+  step(dt) {
+    const { in: I, stats: S, X, Y, Z } = this; this.axes();
+    const burn = this.fire > 0 ? 1.2 : 1, vmax = S.vmax * burn, acc = S.acc * burn;
+    const vz = this.v.dot(Z), vx = this.v.dot(X), sp = this.v.length(); this.speed = sp;
+    this.beta = sp > 3 ? Math.atan2(vx, Math.abs(vz) + .01) : 0;
+    const fwd = vz > -1, ground2 = this.wh[2].on || this.wh[3].on;
+
+    // руль: при заносе колёса сами доворачиваются в сторону скольжения
+    const maxA = .6 / (1 + sp / 24);
+    let tgt = I.steer * maxA; if (sp > 5 && fwd) tgt += Math.max(-.6, Math.min(.6, this.beta * .72));
+    this.steer += (Math.max(-.75, Math.min(.75, tgt)) - this.steer) * Math.min(1, dt * 11);
+
+    // газ, тормоз, задний ход
+    let gas = I.gas, brake = I.brake; this.reverse = false;
+    if (brake && vz < 1.2 && !gas) { this.reverse = true; brake = 0; }
+    if (gas && vz < -1.5) { brake = 1; }
+
+    // коробка и обороты
+    this.shift = Math.max(0, this.shift - dt); this.cut = Math.max(0, this.cut - dt);
+    const top = GEARS[this.gear] * vmax * .975, slipRev = (ground2 && gas && (Math.abs(this.beta) > .25 || I.hand)) ? .16 : 0;
+    let want = Math.max(.12, Math.abs(vz) / top + slipRev * (this.gear < 6 ? 1 : .5));
+    if (!ground2) want = gas ? 1.05 : .15; else if (sp < 3 && gas) want = Math.max(want, .45);
+    this.rpm += (Math.min(1.04, want) - this.rpm) * Math.min(1, dt * (ground2 ? 14 : 5));
+    if (this.auto !== false && !this.shift && ground2) {
+      const base = Math.abs(vz) / vmax;
+      if (this.gear < 6 && base > GEARS[this.gear] * .9 && vz > 0) { this.gear++; this.shift = .22; }
+      else if (this.gear > 1 && base < GEARS[this.gear - 1] * .72) { this.gear--; this.shift = .15; }
+    }
+    if (this.rpm > .985 && gas) { this.cut = .055; this.rpm = .93; }
+    this.limiter = gas > 0 && (this.rpm > .915 && Math.abs(vz) > top * .955 || (!ground2 && this.rpm > .9));
+
+    // нагрев от езды в отсечке
+    if (!this.fire) {
+      this.heat += this.limiter ? dt / (12 * S.cool) : -dt * .09 * Math.sqrt(S.cool); this.heat = Math.max(0, this.heat);
+      if (this.heat >= 1) { this.heat = 1; this.fire = 1e-6; }
+    } else this.fire += dt;
+
+    // тяга
+    let a = 0;
+    if (gas && vz > -1.5) {
+      const r = Math.max(0, vz) / vmax; a = acc * GEARF[this.gear] * Math.max(0, Math.min(1, (1 - r) * 14)) * (1 - .35 * r) * gas;
+      if (this.auto === false && Math.abs(vz) > top) a = -1.5; else if (this.auto === false && this.rpm < .3 && this.gear > 1) a *= .55;
+      if (this.shift) a *= .35;
+    } else if (this.reverse) a = vz > -9 ? -acc * .8 : 0;
+
+    // сцепление задних колёс
+    // занос: включается срывом кормы и держится, пока есть газ и руль, в том числе при перекладке через ноль
+    this.gasT = gas || I.hand ? 0 : this.gasT + dt; const ab = Math.abs(this.beta);
+    if (!this.drift) { if (sp > 7 && fwd && ground2 && ab > .24 && ab < 1.6 && Math.abs(I.steer) > .15 && !this.gasT && this.beta * I.steer < 0) { this.drift = true; this.driftT = 0; } }
+    else { this.driftT = Math.abs(I.steer) > .12 || ab > .3 ? 0 : this.driftT + dt; if (sp < 5 || !fwd || brake || this.gasT > .8 || this.driftT > .45 || ab > 1.7 || this.air > .5) this.drift = false; }
+    const drifting = this.drift || ab > .2 && sp > 6;
+    let rm = 1.7; if (I.hand) rm = .5; else if (gas && sp > 8 && fwd && (drifting || Math.abs(I.steer) > .75)) rm = drifting ? .82 : 1.02;
+    this.rmu += (rm - this.rmu) * Math.min(1, dt * (rm < this.rmu ? 9 : 3));
+
+    const F = this.t[0], T = this.t[1].set(0, 0, 0), r = this.t[2], vp = this.t[3], f = this.t[4]; F.set(0, -G, 0);
+    let on = 0; const ks = G / 4 / .14, cs = 2 * Math.sqrt(ks) * .62 / 1.4;
+    let latSum = 0, ramp = null;
+    for (let i = 0; i < 4; i++) {
+      const w = this.wh[i], L = WHEELS[i]; r.set(0, 0, 0).addScaledVector(X, L[0]).addScaledVector(Y, L[1]).addScaledVector(Z, L[2]);
+      const ax = this.p.x + r.x, ay = this.p.y + r.y, az = this.p.z + r.z; let t = .76; w.on = false;
+      if (Y.y > .25) {
+        let g = World.ground(ax, az, ay); t = (ay - g.y) / Y.y;
+        if (t < 1.6) for (let k = 0; k < 2; k++) { const q = Math.max(0, t); g = World.ground(ax - Y.x * q, az - Y.z * q, ay); t = q + (ay - Y.y * q - g.y) * g.ny / Math.max(.3, Y.x * g.nx + Y.y * g.ny + Y.z * g.nz); }
+        w.n.set(g.nx, g.ny, g.nz); if (t < .76 && g.ramp) ramp = g.ramp;
+      }
+      const comp = .76 - t, rate = (comp - w.comp) / dt; w.comp = Math.max(0, comp); w.t = Math.max(.34, Math.min(.76, t));
+      if (comp > 0) {
+        w.on = true; on++;
+        let Nf = ks * comp + cs * Math.max(-30, Math.min(30, rate)) * .7; if (comp > .36) Nf += (comp - .36) * 260; Nf = Math.max(0, Math.min(60, Nf));
+        const Ne = Math.min(Nf, G * .55);
+        r.addScaledVector(Y, -t); w.x.copy(this.p).add(r);
+        vp.crossVectors(this.w, r).add(this.v);
+        F.addScaledVector(w.n, Nf); T.add(f.crossVectors(r, f.copy(w.n).multiplyScalar(Nf)));
+        const st = i < 2 ? this.steer : 0, c = Math.cos(st), s = Math.sin(st);
+        const fw = this._f || (this._f = V3()), lt = this._l || (this._l = V3());
+        fw.set(0, 0, 0).addScaledVector(Z, c).addScaledVector(X, s); fw.addScaledVector(w.n, -fw.dot(w.n)).normalize(); lt.crossVectors(w.n, fw);
+        const vl = vp.dot(lt), vf = vp.dot(fw), mu = i < 2 ? 1.65 : this.rmu;
+        let fl = -vl * 26, lim = mu * Ne; w.slip = Math.max(0, Math.abs(vl) - 2.2); if (Math.abs(fl) > lim) fl = Math.sign(fl) * lim;
+        let ff = 0;
+        if (i > 1) ff += a / 2;
+        if (brake) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, S.brake / 4);
+        else if (I.hand && i > 1) { ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, 1.6); if (gas) ff += 1.2; w.slip = Math.max(w.slip, Math.abs(vf) > 4 ? 2 : 0); }
+        else if (!gas && !this.reverse) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, sp < 1.5 ? 2.2 : .32 + sp * .012);
+        if (vz > vmax) ff -= (vz - vmax) * .12;
+        latSum += fl; f.copy(lt).multiplyScalar(fl).addScaledVector(fw, ff); F.add(f);
+        r.addScaledVector(Y, t * .72); T.add(vp.crossVectors(r, f)); // точка приложения выше земли, чтобы машина не ложилась в каждом повороте
+        w.spin += vf / .34 * dt * (I.hand && i > 1 ? .1 : 1) + (i > 1 && gas && w.slip ? dt * 25 : 0);
+      } else { w.slip = 0; w.spin += (i > 1 ? (gas ? 70 : 8) : Math.max(0, vz) / .34) * dt; }
+    }
+    if (drifting && gas && on > 2 && fwd) { const k = 9.5 * Math.min(.75, Math.abs(Math.sin(this.beta))) / sp; F.x += this.v.x * k; F.z += this.v.z * k; } // занос почти не съедает скорость
+    this.along += ((on > 1 && gas ? a - G * Z.y * .4 : brake && on > 1 && vz > 2 ? -S.brake * .5 : 0) - this.along) * Math.min(1, dt * 8); this.lat += ((on > 1 ? latSum : 0) - this.lat) * Math.min(1, dt * 7);
+    this.rampT += dt; if (ramp) { this.lastRamp = ramp; this.rampT = 0; }
+    if (this.drift && on > 2) { // стик ведёт дугу: куда наклонён, туда и едем
+      const h = Math.hypot(this.v.x, this.v.z) + .01, px = this.v.z / h, pz = -this.v.x / h; this.path = I.steer * Math.min(1.15, 14 / h);
+      const add = (this.path * h - (F.x * px + F.z * pz)) * .85; F.x += px * add; F.z += pz * add;
+      const over = Math.max(0, h - 24) * .9; F.x -= this.v.x / h * over; F.z -= this.v.z / h * over; // боком машина не разгоняется до бесконечности
+    }
+    this.v.addScaledVector(F, dt); this.w.addScaledVector(this.invI(T), dt);
+    if (!on) { // управление в воздухе
+      this.air += dt;
+      if (this.air > .3 && Y.y > -2) { const k = Math.min(1, (this.air - .3) * 3) * dt; this.w.addScaledVector(X, I.pitch * 5.2 * k).addScaledVector(Z, -I.steer * 5.6 * k); }
+      if (!I.steer && !I.pitch) this.w.multiplyScalar(1 - .5 * dt);
+    } else {
+      this.air = 0; const wy = this.w.dot(Y);
+      if (this.drift && on > 2) { // угол заноса тоже задаёт стик, перекладка в другую сторону идёт плавно
+        const bt = -I.steer * (I.hand ? 1.05 : .8), rate = Math.max(-3.6, Math.min(3.6, this.path + (this.beta - bt) * 3.4));
+        this.w.addScaledVector(Y, (rate - wy) * Math.min(1, dt * 9));
+      } else if (Math.abs(this.beta) > .95 && fwd) this.w.addScaledVector(Y, (Math.sign(this.beta) * 1.2 - wy) * dt * 4);
+      if (!this.drift) this.w.addScaledVector(Y, -wy * dt * 1.1); this.w.addScaledVector(X, -this.w.dot(X) * dt * 1.5); this.w.addScaledVector(Z, -this.w.dot(Z) * dt * 1.5);
+    }
+    const wl = this.w.length(); if (wl > 9) this.w.multiplyScalar(9 / wl);
+    this.grounded = on;
+
+    // корпус о землю: здесь рождаются перевороты и кувырки
+    this.scrape = 0;
+    for (const h of HULL) {
+      const c = this._c || (this._c = V3()), n = this._n || (this._n = V3());
+      c.set(0, 0, 0).addScaledVector(X, h[0]).addScaledVector(Y, h[1]).addScaledVector(Z, h[2]);
+      const x = this.p.x + c.x, y = this.p.y + c.y, z = this.p.z + c.z, g = World.ground(x, z, y), pen = (g.y - y) * g.ny;
+      if (pen > 0) { n.set(g.nx, g.ny, g.nz); const k = this.contact(c, n, Math.min(pen, .5), .22, .42); this.hit = Math.max(this.hit, k); this.scrape = 1; }
+    }
+    // бока и задняя стенка трамплина
+    for (const R of World.near) {
+      for (let k = 0; k < 8; k++) {
+        const h = HULL[k], c = this._c; c.set(0, 0, 0).addScaledVector(X, h[0]).addScaledVector(Y, h[1]).addScaledVector(Z, h[2]);
+        const x = this.p.x + c.x, z = this.p.z + c.z, dx = x - R.x, dz = z - R.z, u = dx * R.s + dz * R.c + R.L / 2, vv = dx * R.c - dz * R.s;
+        if (u <= 0 || u >= R.L || Math.abs(vv) >= R.W / 2) continue;
+        if (this.p.y + c.y > World.terrain(x, z).y + R.h * Math.pow(u / R.L, 1.5) - .9) continue;
+        const pe = R.L - u, ps = R.W / 2 - Math.abs(vv), n = this._n;
+        if (pe < ps) n.set(R.s, 0, R.c); else n.set(R.c * Math.sign(vv), 0, -R.s * Math.sign(vv));
+        this.hit = Math.max(this.hit, this.contact(c, n, Math.min(pe, ps, .6), .25, .3));
+      }
+    }
+    this.p.addScaledVector(this.v, dt);
+    const o = this.w, hq = this._q || (this._q = new THREE.Quaternion()); hq.set(o.x * dt / 2, o.y * dt / 2, o.z * dt / 2, 0).multiply(this.q);
+    this.q.set(this.q.x + hq.x, this.q.y + hq.y, this.q.z + hq.z, this.q.w + hq.w).normalize();
+    const gy = World.terrain(this.p.x, this.p.z).y; if (this.p.y < gy + .05) { this.p.y = gy + .3; if (this.v.y < 0) this.v.y = 0; }
+
+    // присед на корму и отрыв передних колёс только при сильном разгоне
+    let th = 0; if (on > 1) th = this.along > 4 ? Math.min(.115, (this.along - 4) * .0125) : this.along < -1 ? Math.max(-.035, this.along * .005) : this.along * .002;
+    this.squatV += ((th - this.squat) * 70 - this.squatV * 10.5) * dt; this.squat += this.squatV * dt;
+  }
+  hitRound(x, y, z, r) { // столкновение с круглым препятствием, возвращает силу удара
+    const d = this.t[4].set(x, y, z).sub(this.p), l = [d.dot(this.X), d.dot(this.Y), d.dot(this.Z)], e = [.9, .5, 2.08];
+    const c = l.map((q, i) => Math.max(-e[i], Math.min(e[i], q))), n = this._n; let q = this._c;
+    q.set(0, 0, 0).addScaledVector(this.X, c[0]).addScaledVector(this.Y, c[1]).addScaledVector(this.Z, c[2]);
+    n.copy(q).sub(d); const L = n.length(); if (L >= r) return null;
+    if (L < .001) n.copy(d).negate().setY(0); n.normalize();
+    return { r: q, n, pen: r - L };
+  }
+}
+
+// Прокачка: прирост на уровень маленький, но без потолка
+const PARTS = [
+  { id: 'block', name: 'Блок цилиндров', acc: .008, v: .006 }, { id: 'crank', name: 'Коленвал', acc: .006, v: .008 },
+  { id: 'rods', name: 'Шатуны', acc: .012 }, { id: 'pistons', name: 'Поршни', acc: .012, v: .004 },
+  { id: 'valves', name: 'Клапаны', v: .012 }, { id: 'plugs', name: 'Свечи зажигания', acc: .01 },
+  { id: 'turbo', name: 'Турбина', acc: .008, v: .012 }, { id: 'clutch', name: 'Обгонная муфта', acc: .01 },
+  { id: 'battery', name: 'Аккумулятор', acc: .008, cool: .006 }, { id: 'diff', name: 'Дифференциал', acc: .008, v: .006 },
+  { id: 'brakes', name: 'Тормозные диски', brake: .025 }, { id: 'radiator', name: 'Радиатор', cool: .04 }];
+function calcStats(lv, engines) {
+  let a = 1, v = 1, b = 1, c = 1;
+  for (const p of PARTS) { const l = lv[p.id] || 0; a += (p.acc || 0) * l; v += (p.v || 0) * l; b += (p.brake || 0) * l; c += (p.cool || 0) * l; }
+  const ex = Math.max(0, engines - 1);
+  return { acc: 5.5 * a * (1 + .12 * ex), vmax: 32 * v * (1 + .06 * ex), brake: 11 * b, cool: c };
+}
+const income = (lv) => 1 + .03 * PARTS.reduce((s, p) => s + (lv[p.id] || 0), 0); // каждый уровень любой детали: +3% к деньгам за трюки
+const price = (l) => Math.round(120 * Math.pow(1.13, l) / 10) * 10;
+if (typeof module !== 'undefined') module.exports = { Car, PARTS, calcStats, price };
