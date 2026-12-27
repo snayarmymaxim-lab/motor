@@ -269,11 +269,11 @@ const World = (() => {
     m.castShadow = m.receiveShadow = true; return m;
   }
   const RAD = 3;
-  function update(x, z, budget) {
+  function update(x, z, budget, fast) { // fast: на огромной скорости сначала дальние куски, подробные потом
     const cx = Math.floor(x / CH), cz = Math.floor(z / CH); queue.length = 0;
     for (const [k, c] of chunks) if (Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)) > RAD + 1) { drop(c); chunks.delete(k); }
     for (let j = -RAD; j <= RAD; j++) for (let i = -RAD; i <= RAD; i++) {
-      const k = (cx + i) + ',' + (cz + j), fine = Math.max(Math.abs(i), Math.abs(j)) <= 1, c = chunks.get(k);
+      const k = (cx + i) + ',' + (cz + j), fine = Math.max(Math.abs(i), Math.abs(j)) <= (fast ? 0 : 1), c = chunks.get(k);
       if (!c || (fine && !c.fine)) queue.push([i * i + j * j - (fine ? 9 : 0), cx + i, cz + j, fine, k]);
     }
     queue.sort((a, b) => a[0] - b[0]);

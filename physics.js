@@ -6,6 +6,20 @@ const HULL = [[.86, -.36, 2], [-.86, -.36, 2], [.86, -.36, -2], [-.86, -.36, -2]
 const WHEELS = [[.8, 0, 1.3], [-.8, 0, 1.3], [.8, 0, -1.28], [-.8, 0, -1.28]];
 const GEARS = [0, .2, .34, .5, .68, .85, 1], GEARF = [0, 1.35, 1.2, 1.06, .95, .86, .78];
 
+// тяга мотора на передаче: общая формула для игрока и соперников
+const pull = (acc, vmax, gear, v) => { const r = Math.max(0, v) / vmax; return acc * GEARF[gear] * Math.max(0, Math.min(1, (1 - r) * 14)) * (1 - .35 * r); };
+const NITRO = 5, NITRO_T = 5, NITRO_WAIT = 60, OVER = (d) => Math.min(14, d * .48); // во сколько раз, сколько секунд, перезарядка, торможение после нитро
+
+class Bot { // соперник: та же формула разгона, едет по своей полосе
+  constructor(stats, skill, lane, nitroAt) { this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
+  step(dt, t) {
+    this.nitro = t >= this.na && t < this.na + NITRO_T; const k = this.nitro ? NITRO : 1, vm = this.vmax * k, base = this.v / vm; this.shift = Math.max(0, this.shift - dt);
+    if (!this.shift) { if (this.gear < 6 && base > GEARS[this.gear] * .9) { this.gear++; this.shift = .22; } else if (this.gear > 1 && base < GEARS[this.gear - 1] * .72) { this.gear--; this.shift = .15; } }
+    this.a = this.v > vm ? -OVER(this.v - vm) : pull(this.acc * k, vm, this.gear, this.v) * (this.shift ? .35 : 1);
+    this.v = Math.max(0, this.v + this.a * dt); this.z += this.v * dt; this.vx += ((this.lane - this.x) * 3 - this.vx * 3) * dt; this.x += this.vx * dt;
+  }
+}
+
 class Car {
   constructor() {
     this.p = V3(); this.v = V3(); this.w = V3(); this.q = new THREE.Quaternion();
@@ -19,7 +33,7 @@ class Car {
   reset(x, z, a) {
     World.setNear(x, z); const y = World.ground(x, z).y;
     this.p.set(x, y + .75, z); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
-    this.steer = 0; this.gear = 1; this.rpm = .12; this.heat = 0; this.fire = 0; this.cut = 0; this.shift = 0; this.rmu = 1.5; this.drift = false; this.driftT = 0; this.gasT = 9; this.beta = 0; this.along = 0; this.lat = 0;
+    this.steer = 0; this.gear = 1; this.rpm = .12; this.heat = 0; this.hot = false; this.nitro = 0; this.cut = 0; this.shift = 0; this.rmu = 1.5; this.drift = false; this.driftT = 0; this.gasT = 9; this.beta = 0; this.along = 0; this.lat = 0;
     this.squat = 0; this.squatV = 0; this.air = 0; this.grounded = 4; this.hit = 0; this.speed = 0; this.reverse = false; this.limiter = false; this.lastRamp = null; this.rampT = 9;
     this.axes();
   }
@@ -41,7 +55,7 @@ class Car {
   }
   step(dt) {
     const { in: I, stats: S, X, Y, Z } = this; this.axes();
-    const burn = this.fire > 0 ? 1.2 : 1, vmax = S.vmax * burn, acc = S.acc * burn;
+    this.nitro = this.hot ? 0 : Math.max(0, this.nitro - dt); const boost = this.nitro > 0 ? NITRO : 1, vmax = S.vmax * boost, acc = S.acc * boost;
     const vz = this.v.dot(Z), vx = this.v.dot(X), sp = this.v.length(); this.speed = sp;
     this.beta = sp > 3 ? Math.atan2(vx, Math.abs(vz) + .01) : 0;
     const fwd = vz > -1, ground2 = this.wh[2].on || this.wh[3].on;
@@ -55,6 +69,7 @@ class Car {
     let gas = I.gas, brake = I.brake; this.reverse = false;
     if (brake && vz < 1.2 && !gas) { this.reverse = true; brake = 0; }
     if (gas && vz < -1.5) { brake = 1; }
+    if (this.hot) { gas = 0; this.reverse = false; } else if (boost > 1 && !brake && !this.reverse) gas = 1;
 
     // коробка и обороты
     this.shift = Math.max(0, this.shift - dt); this.cut = Math.max(0, this.cut - dt);
@@ -68,22 +83,23 @@ class Car {
       else if (this.gear > 1 && base < GEARS[this.gear - 1] * .72) { this.gear--; this.shift = .15; }
     }
     if (this.rpm > .985 && gas) { this.cut = .055; this.rpm = .93; }
-    this.limiter = gas > 0 && (this.rpm > .915 && Math.abs(vz) > top * .955 || (!ground2 && this.rpm > .9));
+    this.limiter = gas > 0 && boost === 1 && vz < vmax * 1.03 && (this.rpm > .915 && Math.abs(vz) > top * .955 || (!ground2 && this.rpm > .9));
 
-    // нагрев от езды в отсечке
-    if (!this.fire) {
+    // нагрев от езды в отсечке; перегретый мотор глохнет, пока сам не остынет
+    if (!this.hot) {
       this.heat += this.limiter ? dt / (12 * S.cool) : -dt * .09 * Math.sqrt(S.cool); this.heat = Math.max(0, this.heat);
-      if (this.heat >= 1) { this.heat = 1; this.fire = 1e-6; }
-    } else this.fire += dt;
+      if (this.heat >= 1) { this.heat = 1; this.hot = true; }
+    } else { this.heat -= dt / 8 * Math.sqrt(S.cool); if (this.heat <= .02) { this.heat = 0; this.hot = false; } }
 
     // тяга
     let a = 0;
     if (gas && vz > -1.5) {
-      const r = Math.max(0, vz) / vmax; a = acc * GEARF[this.gear] * Math.max(0, Math.min(1, (1 - r) * 14)) * (1 - .35 * r) * gas;
+      a = pull(acc, vmax, this.gear, vz) * gas;
       if (this.auto === false && Math.abs(vz) > top) a = -1.5; else if (this.auto === false && this.rpm < .3 && this.gear > 1) a *= .55;
       if (this.shift) a *= .35;
     } else if (this.reverse) a = vz > -9 ? -acc * .8 : 0;
 
+    const push = Math.max(0, a - Math.min(S.acc * 1.4, 15)); a -= push; // лишняя тяга нитро толкает кузов, как ракета, и не опрокидывает машину
     // сцепление задних колёс
     // занос: включается срывом кормы и держится, пока есть газ и руль, в том числе при перекладке через ноль
     this.gasT = gas || I.hand ? 0 : this.gasT + dt; const ab = Math.abs(this.beta);
@@ -121,14 +137,16 @@ class Car {
         if (i > 1) ff += a / 2;
         if (brake) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, S.brake / 4);
         else if (I.hand && i > 1) { ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, 1.6); if (gas) ff += 1.2; w.slip = Math.max(w.slip, Math.abs(vf) > 4 ? 2 : 0); }
+        else if (this.hot) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, 1.1);
         else if (!gas && !this.reverse) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, sp < 1.5 ? 2.2 : .32 + sp * .012);
-        if (vz > vmax) ff -= (vz - vmax) * .12;
+        if (vz > vmax) ff -= OVER(vz - vmax) / 4;
         latSum += fl; f.copy(lt).multiplyScalar(fl).addScaledVector(fw, ff); F.add(f);
         r.addScaledVector(Y, t * .72); T.add(vp.crossVectors(r, f)); // точка приложения выше земли, чтобы машина не ложилась в каждом повороте
         w.spin += vf / .34 * dt * (I.hand && i > 1 ? .1 : 1) + (i > 1 && gas && w.slip ? dt * 25 : 0);
       } else { w.slip = 0; w.spin += (i > 1 ? (gas ? 70 : 8) : Math.max(0, vz) / .34) * dt; }
     }
     if (drifting && gas && on > 2 && fwd) { const k = 9.5 * Math.min(.75, Math.abs(Math.sin(this.beta))) / sp; F.x += this.v.x * k; F.z += this.v.z * k; } // занос почти не съедает скорость
+    if (push && !(on < 2 && this.scrape)) F.addScaledVector(Z, push * (on > 1 ? 1 : .3));
     this.along += ((on > 1 && gas ? a - G * Z.y * .4 : brake && on > 1 && vz > 2 ? -S.brake * .5 : 0) - this.along) * Math.min(1, dt * 8); this.lat += ((on > 1 ? latSum : 0) - this.lat) * Math.min(1, dt * 7);
     this.rampT += dt; if (ramp) { this.lastRamp = ramp; this.rampT = 0; }
     if (this.drift && on > 2) { // стик ведёт дугу: куда наклонён, туда и едем
@@ -139,8 +157,14 @@ class Car {
     this.v.addScaledVector(F, dt); this.w.addScaledVector(this.invI(T), dt);
     if (!on) { // управление в воздухе
       this.air += dt;
-      if (this.air > .3 && Y.y > -2) { const k = Math.min(1, (this.air - .3) * 3) * dt; this.w.addScaledVector(X, I.pitch * 5.2 * k).addScaledVector(Z, -I.steer * 5.6 * k); }
-      if (!I.steer && !I.pitch) this.w.multiplyScalar(1 - .5 * dt);
+      // сальто слушается стика с первого мгновения настоящего прыжка, на мелких кочках не срабатывает
+      const gr = World.terrain(this.p.x, this.p.z), rise = this.v.y + (gr.nx * this.v.x + gr.nz * this.v.z) / Math.max(.3, gr.ny); if (this.air <= dt * 1.5) this.jump = false;
+      if (!this.jump && (rise > 1.4 || this.p.y - gr.y > 1.25)) { this.jump = true; if (I.pitch) this.w.addScaledVector(X, I.pitch * 3.2 - this.w.dot(X) * .6); }
+      if (this.jump) {
+        const wx = this.w.dot(X), wz = this.w.dot(Z), lim = 26 * dt, cl = (q) => Math.max(-lim, Math.min(lim, q));
+        if (I.pitch) this.w.addScaledVector(X, cl(I.pitch * 6.4 - wx)); if (I.steer && Math.abs(I.steer) > .3 && this.air > .1) this.w.addScaledVector(Z, cl(-I.steer * 6.4 - wz));
+        if (!I.steer && !I.pitch) this.w.multiplyScalar(1 - 1.6 * dt);
+      }
     } else {
       this.air = 0; const wy = this.w.dot(Y);
       if (this.drift && on > 2) { // угол заноса тоже задаёт стик, перекладка в другую сторону идёт плавно
@@ -149,6 +173,7 @@ class Car {
       } else if (Math.abs(this.beta) > .95 && fwd) this.w.addScaledVector(Y, (Math.sign(this.beta) * 1.2 - wy) * dt * 4);
       if (!this.drift) this.w.addScaledVector(Y, -wy * dt * 1.1); this.w.addScaledVector(X, -this.w.dot(X) * dt * 1.5); this.w.addScaledVector(Z, -this.w.dot(Z) * dt * 1.5);
     }
+    if (sp > 700) this.v.multiplyScalar(700 / sp);
     const wl = this.w.length(); if (wl > 9) this.w.multiplyScalar(9 / wl);
     this.grounded = on;
 
@@ -198,10 +223,15 @@ const PARTS = [
   { id: 'valves', name: 'Клапаны', v: .012 }, { id: 'plugs', name: 'Свечи зажигания', acc: .01 },
   { id: 'turbo', name: 'Турбина', acc: .008, v: .012 }, { id: 'clutch', name: 'Обгонная муфта', acc: .01 },
   { id: 'battery', name: 'Аккумулятор', acc: .008, cool: .006 }, { id: 'diff', name: 'Дифференциал', acc: .008, v: .006 },
-  { id: 'brakes', name: 'Тормозные диски', brake: .025 }, { id: 'radiator', name: 'Радиатор', cool: .04 }];
-function calcStats(lv, engines) {
+  { id: 'brakes', name: 'Тормозные диски', brake: .025 }, { id: 'radiator', name: 'Радиатор', cool: .04 },
+  // тюнинг: ставится в собранный мотор по желанию
+  { id: 'cam', name: 'Распредвал', acc: .006, v: .008, x: 1 }, { id: 'inj', name: 'Форсунки', acc: .01, x: 1 }, { id: 'intake', name: 'Впускной коллектор', acc: .004, v: .008, x: 1 },
+  { id: 'exhaust', name: 'Выпускной коллектор', acc: .004, v: .01, x: 1 }, { id: 'blower', name: 'Нагнетатель', acc: .014, x: 1 }, { id: 'filter', name: 'Воздушный фильтр', acc: .005, v: .005, x: 1 },
+  { id: 'cooler', name: 'Интеркулер', acc: .006, cool: .015, x: 1 }, { id: 'flywheel', name: 'Маховик', acc: .01, x: 1 }, { id: 'gen', name: 'Генератор', acc: .007, x: 1 }, { id: 'pump', name: 'Масляный насос', cool: .03, x: 1 }];
+const EXTRA = PARTS.filter((p) => p.x).map((p) => p.id);
+function calcStats(lv, engines, have = []) { // have: какой тюнинг стоит; сама установка равна трём уровням
   let a = 1, v = 1, b = 1, c = 1;
-  for (const p of PARTS) { const l = lv[p.id] || 0; a += (p.acc || 0) * l; v += (p.v || 0) * l; b += (p.brake || 0) * l; c += (p.cool || 0) * l; }
+  for (const p of PARTS) { const l = p.x ? (have.includes(p.id) ? (lv[p.id] || 0) + 3 : 0) : lv[p.id] || 0; a += (p.acc || 0) * l; v += (p.v || 0) * l; b += (p.brake || 0) * l; c += (p.cool || 0) * l; }
   const ex = Math.max(0, engines - 1);
   return { acc: 5.5 * a * (1 + .12 * ex), vmax: 32 * v * (1 + .06 * ex), brake: 11 * b, cool: c };
 }

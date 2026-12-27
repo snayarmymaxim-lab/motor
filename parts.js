@@ -4,7 +4,8 @@ const TIERS = [['Чугун СЧ-20', '#7d828f'], ['Сталь 40ХН', '#a9b4c4
   ['Инконель 725', '#e0b04a'], ['Карбон-керамика CX', '#3d4260'], ['Вольфрамит W-90', '#8b6fd6'], ['Нитрид хрома NX-12', '#4fc3d9'], ['Графеналь G-7', '#2f7d5b'],
   ['Иридиевый сплав IR-X', '#f07fb0'], ['Рениум Ультра', '#ff7043'], ['Плазмостал P-1', '#39e0ff'], ['Неоадамит', '#a6ff4d']];
 const tier = (l) => { const n = Math.floor(l / 5), k = Math.floor(n / TIERS.length); return { name: TIERS[n % TIERS.length][0] + (k ? ' Mk ' + (k + 1) : ''), color: TIERS[n % TIERS.length][1] }; };
-const TINT = { block: '#e8412f', crank: '#8fa0b8', rods: '#5e8df0', pistons: '#f4f6fa', valves: '#ffb020', plugs: '#ffffff', turbo: '#c7d0dc', clutch: '#39b56a', battery: '#24314f', diff: '#d9583c', brakes: '#aab4c2', radiator: '#8895a8' };
+const TINT = { block: '#e8412f', crank: '#8fa0b8', rods: '#5e8df0', pistons: '#f4f6fa', valves: '#ffb020', plugs: '#ffffff', turbo: '#c7d0dc', clutch: '#39b56a', battery: '#24314f', diff: '#d9583c', brakes: '#aab4c2', radiator: '#8895a8',
+  cam: '#c9d4e4', inj: '#ff7a2f', intake: '#3d7bff', exhaust: '#b98a5c', blower: '#d8dee8', filter: '#ff4fa0', cooler: '#9fb4c8', flywheel: '#6d7a94', gen: '#b7c46a', pump: '#22b8a6' };
 const ENGINE = ['block', 'crank', 'rods', 'pistons', 'valves', 'plugs', 'turbo', 'clutch'];
 const INFO = {
   block: ['сверху', 'Основа мотора. Его форма и есть форма двигателя: рисуй узким, если хочешь уместить несколько.'],
@@ -12,7 +13,10 @@ const INFO = {
   pistons: ['сбоку', 'Ходят в цилиндрах вверх-вниз. В готовом моторе их видно сверху.'], valves: ['сбоку', 'Впускают смесь и выпускают выхлоп.'],
   plugs: ['сбоку', 'Дают искру в каждый цилиндр.'], turbo: ['спереди', 'Нагнетает воздух. Ставится на мотор сверху.'], clutch: ['спереди', 'Муфта стартера: крутит мотор при запуске и отцепляется.'],
   battery: ['сверху', 'Питает стартер и свечи. Тоже занимает место под капотом.'], diff: ['сзади', 'Делит тягу между задними колёсами. Ставится под корму.'],
-  brakes: ['сбоку', 'Стоят в колёсах, их видно за спицами.'], radiator: ['спереди', 'Охлаждает мотор. Стоит в носу и место под капотом не занимает.']
+  brakes: ['сбоку', 'Стоят в колёсах, их видно за спицами.'], radiator: ['спереди', 'Охлаждает мотор. Стоит в носу и место под капотом не занимает.'],
+  cam: ['сбоку', 'Крутится над клапанами и открывает их в нужный момент.'], inj: ['сбоку', 'Впрыскивают топливо в каждый цилиндр.'], intake: ['сбоку', 'Раздаёт воздух по цилиндрам.'],
+  exhaust: ['сбоку', 'Собирает выхлоп со всех цилиндров.'], blower: ['спереди', 'Стоит сверху и вдувает воздух с самых низких оборотов.'], filter: ['сверху', 'Чистит воздух перед мотором.'],
+  cooler: ['спереди', 'Остужает воздух после турбины, перегрев наступает реже.'], flywheel: ['спереди', 'Тяжёлый диск, который сглаживает рывки мотора.'], gen: ['спереди', 'Вырабатывает ток, пока мотор крутится.'], pump: ['спереди', 'Гоняет масло и бережёт мотор от перегрева.']
 };
 const CMP = { block: 1, battery: 1 }; // рисуются в сантиметрах
 
@@ -32,7 +36,17 @@ const SAMPLE = {
   battery: add(rect(.38, .38, .24, .2)),
   diff: add(circ(.5, .5, .24), rect(.04, .44, .92, .12), rect(.42, .2, .16, .2)),
   brakes: [...add(circ(.5, .5, .44, 40)), ...cut(circ(.5, .5, .12), ...Array.from({ length: 8 }, (_, i) => circ(.5 + .29 * Math.cos(i * .7854), .5 + .29 * Math.sin(i * .7854), .045, 12)))],
-  radiator: add(rect(.06, .28, .88, .44), rect(.2, .2, .14, .1), rect(.68, .2, .14, .1))
+  radiator: add(rect(.06, .28, .88, .44), rect(.2, .2, .14, .1), rect(.68, .2, .14, .1)),
+  cam: add(rect(.03, .47, .94, .06), circ(.16, .45, .08), circ(.33, .55, .08), circ(.5, .45, .08), circ(.67, .55, .08), circ(.84, .45, .08)),
+  inj: add([[.42, .05], [.58, .05], [.58, .2], [.66, .24], [.66, .5], [.58, .56], [.58, .74], [.53, .78], [.53, .95], [.47, .95], [.47, .78], [.42, .74], [.42, .56], [.34, .5], [.34, .24], [.42, .2]]),
+  intake: add(rect(.05, .58, .9, .16), ...[.08, .31, .54, .77].map((x) => [[x, .3], [x + .15, .3], [x + .12, .62], [x + .03, .62]])),
+  exhaust: add(...[.05, .28, .51, .74].map((x) => [[x, .25], [x + .12, .25], [.62 + x * .12, .68], [.5 + x * .12, .68]]), rect(.03, .2, .86, .07), [[.48, .64], [.74, .64], [.95, .8], [.95, .92], [.62, .84]]),
+  blower: add([[.14, .4], [.86, .4], [.94, .8], [.06, .8]], rect(.22, .26, .56, .16), rect(.3, .14, .4, .14), rect(.2, .1, .6, .06)),
+  filter: [...add(Array.from({ length: 72 }, (_, i) => { const r = i % 4 < 2 ? .44 : .39, a = i / 72 * 6.2832; return [.5 + r * Math.cos(a), .5 + r * Math.sin(a)]; })), ...cut(circ(.5, .5, .13))],
+  cooler: add(rect(.14, .3, .72, .4), [[.03, .26], [.16, .3], [.16, .7], [.03, .74]], [[.84, .3], [.97, .26], [.97, .74], [.84, .7]]),
+  flywheel: [...add(circ(.5, .5, .45, 40)), ...cut(circ(.5, .5, .09), ...Array.from({ length: 6 }, (_, i) => circ(.5 + .27 * Math.cos(i * 1.0472), .5 + .27 * Math.sin(i * 1.0472), .07, 14)))],
+  gen: [...add(circ(.5, .52, .32), rect(.1, .42, .8, .1), rect(.42, .1, .16, .2)), ...cut(circ(.5, .52, .1), circ(.15, .47, .025, 10), circ(.85, .47, .025, 10))],
+  pump: [...add(circ(.44, .56, .3), rect(.6, .3, .32, .16), rect(.36, .06, .16, .24)), ...cut(circ(.44, .56, .1))]
 };
 
 // ---- контур из рисунка ----
@@ -75,9 +89,14 @@ function bbox(s) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of s.p
 const cmSize = (s) => { const b = bbox(s); return [Math.round(b.w * BAY.w / 1000), Math.round(b.h * BAY.l / 1000)]; };
 
 // ---- геометрия ----
-const mat = (id, lv) => { const t = tier(lv), c = new THREE.Color(t.color).lerp(new THREE.Color(TINT[id]), lv < 5 ? .5 : .28); return new THREE.MeshPhongMaterial({ color: c, specular: 0x8899aa, shininess: 50 + Math.min(80, lv * 2), flatShading: false }); };
+const MC = new Map();
+const mat = (id, lv) => { const t = tier(lv), K = id + t.color + (lv < 5), old = MC.get(K); if (old) return old; const c = new THREE.Color(t.color).lerp(new THREE.Color(TINT[id]), lv < 5 ? .5 : .28); const m = new THREE.MeshPhongMaterial({ color: c, specular: 0x8899aa, shininess: 50 + Math.min(80, lv * 2) }); MC.set(K, m); return m; };
 function shapes(s, map) { return s.polys.map((p) => { const sh = new THREE.Shape(pairs(p.o).map(map)); sh.holes = p.h.map((h) => new THREE.Path(pairs(h).map(map))); return sh; }); }
-function flat(s, height, bevel = .012) { // вид сверху -> объём вверх, метры
+// одинаковые детали строим один раз: копии моторов и прокачка не тормозят
+const GC = new Map(), memo = (k, f) => { let g = GC.get(k); if (!g) { if (GC.size > 160) GC.clear(); GC.set(k, g = f()); } return g; };
+const flat = (s, h) => memo('flat' + h + JSON.stringify(s.polys), () => makeFlat(s, h));
+const geo = (s, id) => memo(id + JSON.stringify(s.polys), () => makeGeo(s, id));
+function makeFlat(s, height, bevel = .012) { // вид сверху -> объём вверх, метры
   const b = bbox(s), kx = BAY.w / 1e5, kz = BAY.l / 1e5;
   const g = new THREE.ExtrudeGeometry(shapes(s, (p) => new THREE.Vector2((b.cx - p[0]) * kx, (p[1] - b.cy) * kz)), { depth: height - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 2 });
   return g.translate(0, 0, bevel).rotateX(-Math.PI / 2);
@@ -91,9 +110,9 @@ function rows(s, n) { // ширина рисунка по высоте
   }
   return { b, out };
 }
-function geo(s, id) { // деталь, вписанная в куб со стороной 1
+function makeGeo(s, id) { // деталь, вписанная в куб со стороной 1
   const b = bbox(s), k = 1 / Math.max(b.w, b.h);
-  if (id === 'pistons' || id === 'valves' || id === 'plugs') { // симметричный рисунок вытачиваем как на токарном станке
+  if (id === 'inj' || id === 'pistons' || id === 'valves' || id === 'plugs') { // симметричный рисунок вытачиваем как на токарном станке
     const n = 44, r = rows(s, n); let bad = 0; for (const x of r.out) if (x.length !== 2 || Math.abs((x[0] + x[1]) / 2 - b.cx) > b.w * .1) bad++;
     if (bad < n * .12) {
       const H = b.h * k, pts = [new THREE.Vector2(.0001, -H / 2)];
@@ -101,7 +120,7 @@ function geo(s, id) { // деталь, вписанная в куб со сто�
       pts.push(new THREE.Vector2(.0001, H / 2)); return new THREE.LatheGeometry(pts, 20);
     }
   }
-  const depth = { crank: .16, rods: .14, turbo: .4, clutch: .22, diff: .34, brakes: .09, radiator: .1, pistons: .5, valves: .16, plugs: .2 }[id] || .2, bv = Math.min(.03, depth / 4);
+  const depth = { crank: .16, rods: .14, turbo: .4, clutch: .22, diff: .34, brakes: .09, radiator: .1, pistons: .5, valves: .16, plugs: .2, cam: .1, intake: .2, exhaust: .16, blower: .5, filter: .3, cooler: .16, flywheel: .1, gen: .4, pump: .35 }[id] || .2, bv = Math.min(.03, depth / 4);
   const g = new THREE.ExtrudeGeometry(shapes(s, (p) => new THREE.Vector2((p[0] - b.cx) * k, (b.cy - p[1]) * k)), { depth: depth - bv * 2, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: 2 });
   return g.translate(0, 0, bv - depth / 2);
 }
@@ -144,6 +163,16 @@ function buildEngine(parts, lv) {
     const fan = new THREE.Group(); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(sz * .3, sz * .05, sz * .12), new THREE.MeshPhongMaterial({ color: 0xffffff })); b.rotation.z = i * 1.047; fan.add(b); } fan.position.z = sz * .16; s.add(fan); s.rotation.y = lay.along ? 0 : Math.PI / 2;
     s.position.copy(ax).multiplyScalar(lay.len / 2 - sz * .25).setY(H + .13); reg('turbo', s, [0, .98, 0]); ups.push((t) => { fan.rotation.z = -t * 1.7; }); }
   if (parts.clutch) { const m = one('clutch', Math.max(.1, Math.min(.18, lay.w * .9))), s = new THREE.Group(); s.add(m); s.rotation.y = lay.along ? 0 : Math.PI / 2; s.position.copy(ax).multiplyScalar(-lay.len / 2).setY(.1); reg('clutch', s, [-ax.x * .3, 0, -ax.z * .3]); ups.push((t) => { m.rotation.z = t; }); }
+  // тюнинг
+  const put = (id, size, pos, turn, ex, spin) => { if (!parts[id]) return; const m = one(id, size), s = new THREE.Group(); s.add(m); s.rotation.y = turn; s.position.copy(pos); reg(id, s, ex); if (spin) ups.push((t) => { m.rotation[spin[0]] = t * spin[1]; }); };
+  const at = (a, c, y) => new THREE.Vector3().copy(ax).multiplyScalar(a).addScaledVector(cr, c).setY(y), end = lay.along ? 0 : Math.PI / 2, cs = lay.cyl.length ? lay.cyl[0].s : .1, sd = Math.min(lay.w, .5), hl = lay.len / 2;
+  const side = (k, u) => [cr.x * k, u, cr.z * k], endv = (k, u) => [ax.x * k, u, ax.z * k];
+  put('cam', lay.len * .96, at(0, cs * .72, H + .125), ry, [0, .68, 0], ['x', .5]);
+  many('inj', (c) => { P.copy(cr).multiplyScalar(-c.s * 1.05).add(S.set(c.x, H + .035, c.z)); Q.setFromEuler(e.set(lay.along ? 0 : -.5, 0, lay.along ? .5 : 0)); S.setScalar(Math.max(.07, c.s * .8)); }, side(-.3, .55));
+  put('intake', lay.len * .74, at(0, -sd * .42, H + .07), ry, side(-.4, .35)); put('exhaust', lay.len * .78, at(0, sd * .46, .1), ry, side(.4, .1));
+  put('blower', Math.min(.24, lay.len * .42), at(-hl * .12, 0, H + .15), end, [0, 1.15, 0]); put('filter', Math.min(.17, Math.max(.1, lay.w * .7)), at(-hl * .62, 0, H + .14), 0, [0, 1.0, 0]); if (A.filter) A.filter.children[0].rotation.x = Math.PI / 2;
+  put('cooler', Math.min(.34, Math.max(.14, lay.w * .95)), at(hl, 0, .1), end, endv(.35, 0)); put('flywheel', Math.min(.2, Math.max(.12, lay.w)), at(-hl * 1.05, 0, .11), end, endv(-.5, 0), ['z', 1]);
+  put('gen', .11, at(hl * .96, sd * .36, .15), end, endv(.55, .12), ['z', 1.4]); put('pump', .1, at(hl * .96, -sd * .36, .05), end, endv(.55, -.12), ['z', -1.2]);
   g.userData = { A, lay, tick(t) { for (const u of ups) u(t); }, explode(k) { for (const id in A) { const x = A[id].userData.ex; A[id].position.set(x[0] * k, x[1] * k, x[2] * k); } } };
   g.userData.tick(0); return g;
 }
@@ -166,8 +195,17 @@ function fits(s, pos, others) {
   for (const o of others) { const d = draw(o.s, o.pos); let hit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 160 && m[i] > 160) hit++; if (hit > 3) return false; }
   return true;
 }
-function findPlace(s, others) {
-  for (const r of [0, Math.PI / 2]) { const c = []; for (let y = -44; y <= 44; y += 4) for (let x = -58; x <= 58; x += 4) c.push([Math.abs(x) + Math.abs(y) * .5, x, y]); c.sort((a, b) => a[0] - b[0]);
-    for (const [, x, y] of c) { const p = { x, y, r }; if (fits(s, p, others)) return p; } }
+// ищет свободное место: маска формы двигается по клеткам занятости. pack: плотно от левого края
+function findPlace(s, others, pack) {
+  const W = 84, H = 70, hw = BAY.w / 4, hl = BAY.l / 4, busy = new Uint8Array(W * H), mask = (sh, ps) => { FX.setTransform(1, 0, 0, 1, 0, 0); FX.clearRect(0, 0, W, H); FX.translate(42, 35); footprint(FX, sh, ps, 2); FX.fillStyle = '#000'; FX.fill(); return FX.getImageData(0, 0, W, H).data; };
+  for (const o of others) { const d = mask(o.s, o.pos); for (let i = 0; i < busy.length; i++) if (d[i * 4 + 3] > 160) busy[i] = 1; }
+  for (const r of [0, Math.PI / 2]) {
+    const d = mask(s, { x: 0, y: 0, r }), px = [], c = []; for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 160) px.push([i % W, Math.floor(i / W)]); if (!px.length) return null;
+    for (let y = -22; y <= 22; y++) for (let x = -30; x <= 30; x++) c.push([pack ? x * 3 + Math.abs(y) * .1 : Math.abs(x) + Math.abs(y) * .5, x, y]); c.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y] of c) {
+      let out = 0, hit = 0; for (const p of px) { const a = p[0] + x, b = p[1] + y; if (Math.abs(a + .5 - 42) > hw + .3 || Math.abs(b + .5 - 35) > hl + .3) { if (++out > 2) break; } else if (busy[b * W + a] && ++hit > 3) break; }
+      if (out > 2 || hit > 3) continue; const p = { x: x * 2, y: y * 2, r }; if (fits(s, p, others)) return p;
+    }
+  }
   return null;
 }

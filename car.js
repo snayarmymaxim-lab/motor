@@ -59,11 +59,31 @@ function buildCar() {
   return { root, body, pivot, paint, hood, top, screens, sw: swi, wheels, bay, under, nose, lf, lr, glass };
 }
 const lampF = [], lampR = [];
+// лёгкая модель соперника: весь кузов в одном куске
+let botG = null;
+function buildBot(color) {
+  if (!botG) {
+    const c = buildCar(), paint = [], rest = [], wh = [[], []]; c.root.updateMatrixWorld(true); const skip = new Set();
+    c.wheels.forEach((w, i) => { const inv = w.h.matrixWorld.clone().invert(); w.h.traverse((o) => { skip.add(o); if (o.isMesh && i < 2) wh[i].push([o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)), o.material.color]); }); });
+    c.root.traverse((o) => { if (!o.isMesh || skip.has(o)) return; (o.material === c.paint ? paint : rest).push([o.geometry.clone().applyMatrix4(o.matrixWorld), o.material === c.paint ? '#ffffff' : o.material.color]); });
+    botG = { paint: World.merge(paint), rest: World.merge(rest), wh: wh.map((l) => World.merge(l)), at: c.wheels.map((w) => [w.x, w.z]), m: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide }) };
+  }
+  const root = new THREE.Group(), body = new THREE.Group(), pm = new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 90 }); root.add(body);
+  for (const [g, m] of [[botG.paint, pm], [botG.rest, botG.m]]) { const o = new THREE.Mesh(g, m); o.castShadow = true; body.add(o); }
+  const wheels = botG.at.map(([x, z], i) => { const o = new THREE.Mesh(botG.wh[i % 2], botG.m); o.position.set(x, -.28, z); root.add(o); return o; }), flame = buildFlame(); body.add(flame);
+  return { root, body, wheels, flame };
+}
+// огонь из выхлопа при нитро
+function buildFlame() {
+  const g = new THREE.Group(), l = [['#ff5a14', 1, .85], ['#ffd23a', .62, .95], ['#eaf7ff', .32, 1]].map(([c, k, o]) => [new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), k]);
+  for (const x of [-.5, .5]) { const p = new THREE.Group(); p.position.set(x, -.34, -2.2); for (const [m, k] of l) p.add(new THREE.Mesh(new THREE.ConeGeometry(.17 * (.4 + k * .6), 1.7 * k, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -.85 * k), m)); g.add(p); }
+  g.visible = false; g.userData.tick = (t) => g.children.forEach((p, i) => p.scale.set(1 + Math.sin(t * 61 + i) * .18, 1 + Math.cos(t * 53 + i) * .18, 1 + Math.sin(t * 47 + i * 2) * .3)); return g;
+}
 // ставит нарисованные детали в машину
 function dress(car, save) {
   const wipe = (g) => { while (g.children.length) { const o = g.children[0]; g.remove(o); o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (m.dispose) m.dispose(); } }); } };
   wipe(car.bay); wipe(car.under); wipe(car.nose); car.engines = [];
-  save.engines.forEach((e) => { if (!e.pos) return; const g = buildEngine(e.parts, save.lv); g.position.set(-e.pos.x / 100, 0, -e.pos.y / 100); g.rotation.y = -e.pos.r; car.bay.add(g); car.engines.push(g); });
+  save.engines.forEach((e) => { if (!e.pos) return; const g = buildEngine(e.parts, save.lv); g.position.set(-e.pos.x / 100, 0, -e.pos.y / 100); g.rotation.y = -e.pos.r; g.traverse((m) => { m.castShadow = false; }); car.bay.add(g); car.engines.push(g); });
   if (save.car.battery && save.bat) { const g = buildBattery(save.car.battery, save.lv.battery || 0); g.position.set(-save.bat.x / 100, 0, -save.bat.y / 100); g.rotation.y = -save.bat.r; car.bay.add(g); }
   const one = (id, size, p) => { const m = new THREE.Mesh(geo(save.car[id], id), mat(id, save.lv[id] || 0)); m.scale.setScalar(size); p.add(m); return m; };
   if (save.car.diff) one('diff', 1.15, car.under); if (save.car.radiator) one('radiator', .95, car.nose).scale.y = Math.min(.95, .36 / (bbox(save.car.radiator).h / Math.max(bbox(save.car.radiator).w, bbox(save.car.radiator).h)));

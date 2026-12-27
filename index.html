@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Нарисуй мотор</title>
-<meta name="claude:search" content="3D-игра про машину для телефона на русском. Игрок рисует пальцем детали двигателя, собирает мотор по шагам, раскладывает моторы под капотом и катается по открытой карте с горами и трамплинами, а на ровной трассе замеряет разгон. Есть дрифт, перевороты, деньги за трюки, прокачка, перегрев и пожар. Яркий мультяшный вид. Гараж-симулятор, автопесочница, car sandbox, drift and stunt game.">
+<meta name="claude:search" content="3D-игра про машину для телефона на русском. Игрок рисует пальцем детали двигателя, собирает мотор по шагам, раскладывает моторы под капотом и катается по открытой карте с горами и трамплинами, а на ровной трассе замеряет разгон. Есть дрифт, перевороты, деньги за трюки, прокачка, нитро и гонки с соперниками. Яркий мультяшный вид. Гараж-симулятор, автопесочница, car sandbox, drift and stunt game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
@@ -15,10 +15,12 @@
   <div id="fireglow"></div>
   <div class="tl"><button id="bGarage" class="ib" aria-label="В гараж"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-4v-7H7v7H3z"/></svg></button><button id="bCam" class="ib" aria-label="Камера"><svg viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4v12H4z"/><circle cx="12" cy="13" r="3.6" fill="#1a2350"/></svg></button><button id="bAuto" class="ib t" aria-label="Коробка передач">АКП</button><button id="bTrack" class="ib t w">Трасса</button><button id="bSnd" class="ib" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16 8q3 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
   <div id="cash"><span id="money">0</span><small id="trip"></small></div>
-  <div id="run" hidden></div>
+  <div id="side"><button id="bRace" hidden>Гонка</button><div id="run" hidden></div></div>
   <div id="tricks"></div><div id="drift"></div>
   <button id="bFlip" hidden>Перевернуть</button>
-  <button id="bExt" hidden><b id="extN">10</b><span>Потушить!</span></button>
+  <div id="hot" hidden><b>Перегрев!</b><span>Мотор остывает: <i id="hotN"></i></span></div>
+  <div id="count"></div>
+  <button id="bNitro"><i id="nBar"></i><span id="nTxt">Нитро</span></button>
   <div id="stick"><i></i></div>
   <div id="gauges"><svg id="tach" viewBox="0 0 120 120"></svg><svg id="speedo" viewBox="0 0 140 140"></svg><div id="temp"><i></i><span>Нагрев</span></div></div>
   <div id="pedals"><button data-k="hand" class="pd h">Ручник</button><button data-k="brake" class="pd b">Тормоз</button><button data-k="gas" class="pd g">Газ</button></div>
