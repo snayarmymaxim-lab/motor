@@ -1,7 +1,7 @@
 // Проверка расчёта на примерах, посчитанных вручную: node sauna/test.js
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script id="calc">([\s\S]*?)<\/script>/)[1];
-const { calculate, defaults, cutStock, newBench, newOpening, newNiche } = new Function(src + ';return {calculate,defaults,cutStock,newBench,newOpening,newNiche}')();
+const { calculate, defaults, cutStock, newBench, newOpening, newNiche, newExtra } = new Function(src + ';return {calculate,defaults,cutStock,newBench,newOpening,newNiche,newExtra}')();
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, `${a} != ${b}`);
 const item = (R, id) => R.items.find((i) => i.id === id);
 const plain = () => { const S = defaults(); Object.assign(S.room, { measured: 'clean', A: '2000', B: '1500', H: '2100' }); S.openings = []; S.benches = []; S.stove.on = false; S.floor.trap = false; return S; };
@@ -66,6 +66,17 @@ const plain = () => { const S = defaults(); Object.assign(S.room, { measured: 'c
 }
 { // цена за м² по полной ширине
   const S = plain(); S.prices.lin = { v: '1000', u: 'м²' }; const i = item(calculate(S), 'lin'); near(i.cost, i.units['м'] * 0.096 * 1000, 1e-6);
+}
+{ // работа: 2,4 × 2 × 2,3 = 11,04 м³ по замеру × 150 $ = 1656 $; в чистоте и за м² считается по своим размерам
+  const S = defaults(); let R = calculate(S); near(R.volM / 1e9, 11.04); near(R.money.workRaw.$, 1656); assert.equal(R.money.joined, false);
+  S.work.rate = '40'; R = calculate(S); near(R.money.work['₴'], 66240, 1e-6); near(R.money.total['₴'], 66240 + R.cost, 1e-6);
+  S.work.by = 'clean'; near(calculate(S).money.workRaw.$, 2.232 * 1.832 * 2.216 * 150, 1e-6);
+  Object.assign(S.work, { by: 'meas', base: 'both', p2: '10' }); near(calculate(S).money.workRaw.$, ((2 * 2.4 + 2 * 2) * 2.3 - 0.7 * 1.9 + 4.8) * 10, 1e-6);
+  Object.assign(S.work, { base: 'fix', pFix: '2000' }); near(calculate(S).money.workRaw.$, 2000);
+  S.cur = '$'; S.extras = [newExtra({ name: 'Свет', type: 'work', qty: '2', price: '50' })]; near(calculate(S).money.work.$, 2100);
+}
+{ // ручное количество, исключение строки, цена за м³
+  const S = defaults(); S.over.lin = { qty: '30', u: 'м²' }; S.prices.lin = { v: '1000', u: 'м³' }; let i = item(calculate(S), 'lin'); near(i.cost, 30 * 0.014 * 1000, 1e-6); S.over.lin.off = true; i = item(calculate(S), 'lin'); assert.equal(i.cost, 0);
 }
 { // ошибки ловятся
   const errs = (f) => { const S = defaults(); f(S); return calculate(S).checks.filter((c) => c.k === 'err').length; };
