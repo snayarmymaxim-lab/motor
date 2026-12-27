@@ -1,7 +1,7 @@
 // Проверка расчёта на примерах, посчитанных вручную: node sauna/test.js
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script id="calc">([\s\S]*?)<\/script>/)[1];
-const { calculate, defaults, cutStock, newBench, newOpening } = new Function(src + ';return {calculate,defaults,cutStock,newBench,newOpening}')();
+const { calculate, defaults, cutStock, newBench, newOpening, newNiche } = new Function(src + ';return {calculate,defaults,cutStock,newBench,newOpening,newNiche}')();
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, `${a} != ${b}`);
 const item = (R, id) => R.items.find((i) => i.id === id);
 const plain = () => { const S = defaults(); Object.assign(S.room, { measured: 'clean', A: '2000', B: '1500', H: '2100' }); S.openings = []; S.benches = []; S.stove.on = false; S.floor.trap = false; return S; };
@@ -25,6 +25,33 @@ const plain = () => { const S = defaults(); Object.assign(S.room, { measured: 'c
 }
 { // те же размеры, введённые по голым стенам, дают тот же результат
   const S = plain(); Object.assign(S.room, { measured: 'rough', A: '2168', B: '1668', H: '2184' }); const R = calculate(S); near(R.a, 2000); near(R.b, 1500); near(R.h1, 2100); near(R.sWalls / 1e6, 14.7);
+}
+{ // косая комната с точной диагональю прямоугольника = обычная комната
+  const S = defaults(), Q = defaults(); Object.assign(Q.room, { shape: 'quad', diag: String(Math.hypot(2400, 2000)) }); const x = calculate(S), y = calculate(Q);
+  near(x.sWalls, y.sWalls, 1); near(x.sCeil, y.sCeil, 1); near(x.volume / 1e9, y.volume / 1e9, 1e-6); assert.deepEqual(x.items.map((i) => i.buy), y.items.map((i) => i.buy));
+}
+{ // трапеция: стены 3000, 2000, 2000, корень из 5, слева наклон 1 м. Площадь 2,5 × 2 = 5
+  const S = plain(); Object.assign(S.room, { shape: 'quad', A: '3000', B: '2000', C: '2000', D: String(Math.hypot(1000, 2000)), diag: String(Math.hypot(3000, 2000)) });
+  S.benches = [newBench({ depth: '600' })]; const R = calculate(S); near(R.sCeil / 1e6, 5, 1e-6); near(R.sWalls / 1e6, 2.1 * (3 + 2 + 2 + Math.sqrt(5)), 1e-6); near(R.volume / 1e9, 10.5, 1e-6);
+  near(R.angles[0], 63.435, 0.01); near(R.angles[3], 116.565, 0.01); near(R.angles[1], 90, 0.01);
+  const q = R.benches[0].pcsB; assert(q[0] > q[5] + 200 && q[0] <= 3000); // доски у стены длиннее, чем у края: угол острый
+  S.room.diag = '900'; assert(calculate(S).fatal);
+}
+{ // ниша 600 × 1000, глубина 300, от пола: стена та же, прибавились бока и верх; пол больше
+  const S = plain(); S.niches = [newNiche({ wall: '1', x: '500', w: '600', h: '1000', depth: '300' })]; let R = calculate(S);
+  near(R.sWalls / 1e6, 14.7 + 2 * 0.3 * 1 + 0.6 * 0.3); near(R.sCeil / 1e6, 3); near(R.sFloor / 1e6, 3.18); near(R.volume / 1e9, 6.3 + 0.18);
+  Object.assign(S.niches[0], { toCeil: true }); R = calculate(S); near(R.sWalls / 1e6, 14.7 + 2 * 0.3 * 2.1); near(R.sCeil / 1e6, 3.18); near(R.volume / 1e9, 6.3 + 0.18 * 2.1);
+  S.niches[0].kind = 'out'; R = calculate(S); near(R.sWalls / 1e6, 14.7 + 2 * 0.3 * 2.1); near(R.sCeil / 1e6, 2.82); near(R.sFloor / 1e6, 2.82); near(R.volume / 1e9, 6.3 - 0.18 * 2.1);
+  S.niches[0].x = '0'; R = calculate(S); near(R.sWalls / 1e6, 14.7); near(R.sCeil / 1e6, 2.82); assert.equal(R.niches[0].sides, 1); // короб в углу площадь стен не меняет
+  assert(!R.checks.some((c) => c.k === 'err'));
+}
+{ // ниша по голым стенам: обшивка 84 мм с каждой стороны, глубина прежняя; выступ, наоборот, толще
+  const S = plain(); S.room.measured = 'rough'; S.niches = [newNiche({ wall: '2', x: '500', w: '600', h: '1000', sill: '500', depth: '300' })]; let z = calculate(S).niches[0];
+  near(z.w, 432); near(z.d, 300); near(z.x, 500); near(z.y, 584); near(z.top, 1416); S.niches[0].kind = 'out'; z = calculate(S).niches[0]; near(z.w, 768); near(z.d, 300); near(z.y, 416); near(z.top, 1584);
+}
+{ // лавка и печь в нише
+  const S = plain(); S.niches = [newNiche({ wall: '1', x: '200', w: '1500', toCeil: true, depth: '600' })]; S.benches = [newBench({ off: '-600', depth: '600' })]; let R = calculate(S);
+  assert(!R.checks.some((c) => c.k === 'err')); near(R.benches[0].L, 1490); S.benches = []; Object.assign(S.stove, { on: true, wall: '1', x: '500', off: '-500' }); assert(!calculate(S).checks.some((c) => c.k === 'err')); S.niches = []; assert(calculate(S).checks.some((c) => c.k === 'err'));
 }
 { // раскрой
   const c = cutStock([1000, 1000, 1000], [2000, 3000], 0); assert.equal(c.total, 3000);
