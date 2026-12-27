@@ -1,5 +1,5 @@
-import { Renderer, FX0, FONT, layoutText } from './render.js';
-import { clipLen, layout, total, at, clipFade, songLen, songGain, textsAt, frame, spread, plainFx } from './model.js';
+import { Renderer, FX0, FONT, TRANS, EFFECTS, layoutText } from './render.js';
+import { clipLen, layout, total, at, clipFade, songLen, songGain, textsAt, frame, spread, plainFx, look, beats, beatCut } from './model.js';
 import { openVisual, makeThumbs, openSong, makePeaks } from './media.js';
 import { plan, exportVideo, Cancelled } from './export.js';
 import { Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
@@ -68,7 +68,11 @@ function sizeView() {
 function draw() {
   if (!gl || busyExport) return;
   const x = at(P, t); if (!x) return;
-  const m = media.get(x.c.media); let ready = true;
+  const m = media.get(x.c.media); let ready = true; const view = look(P, media, x, t);
+  if (view.tr) { // последний кадр прошлого куска
+    const y = layout(P).find((q) => Math.abs(q.end - x.start) < 1e-6 && q.c !== x.c), s = y && tail(y.c);
+    if (!s) view.tr = null; else { const o = look(P, media, y, y.end - .001), key = JSON.stringify([tailKey(y.c), o, gl.canvas.width, gl.canvas.height]); if (gl.held !== key) { gl.upload(s, s.width, s.height, 0, false, media.get(y.c.media).kind === 'image'); gl.hold(key, o); } }
+  }
   if (m.kind === 'image') gl.upload(m.bmp, m.w, m.h, 0, false, true);
   else {
     const p = playing && active && active.clip === x.c.id ? active : playerFor(x), el = p.el;
@@ -78,7 +82,20 @@ function draw() {
     else { ready = still && still.id === m.id && (gl.upload(still.c, still.c.width, still.c.height), true); if (!playing) askStill(m, edge != null ? edge : srcTime(x, t)); if (!ready && gl.hasSrc && drawn === m.id) ready = true; }
   }
   if (ready) drawn = m.id; else { gl.clear(); return; }
-  gl.draw({ fx: x.c.fx, fit: P.fit, rot: x.c.rot, flip: x.c.flip, fade: clipFade(x, t), texts: textsAt(P, t) });
+  gl.draw({ ...view, texts: textsAt(P, t) });
+}
+const tails = new Map(), tailKey = (c) => c.media + ':' + c.out.toFixed(3);
+function tail(c) { const m = media.get(c.media); return m.kind === 'image' ? m.bmp : tails.get(tailKey(c)) || null; }
+let tailing = false;
+async function getTails() { // заранее достаём кадры, из которых начинаются переходы
+  if (tailing) return; tailing = true;
+  try { for (let again = true; again;) { again = false;
+    for (let i = 1; i < P.clips.length; i++) { const c = P.clips[i - 1], k = tailKey(c), m = media.get(c.media); if (P.clips[i].tr === 'none' || m.kind === 'image' || tails.has(k)) continue;
+      while (playing || busyExport || drag) await new Promise((r) => setTimeout(r, 200));
+      const input = new Input({ source: new BlobSource(m.file), formats: ALL_FORMATS });
+      try { const q = Math.min(1, 1280 / Math.max(m.w, m.h)), r = await new CanvasSink(await input.getPrimaryVideoTrack(), { width: Math.round(m.w * q), height: Math.round(m.h * q), fit: 'fill' }).getCanvas(Math.max(0, c.out - .02)); tails.set(k, r ? r.canvas : null); } catch (e) { tails.set(k, null); console.warn(e); } finally { input.dispose(); }
+      if (tails.size > 60) tails.delete(tails.keys().next().value);
+      again = true; if (!playing) draw(); break; } } } finally { tailing = false; }
 }
 // Запасной путь: если телефон не показывает кадр до нажатия «Играть», достаём его сами.
 let drawn = null, still = null, stillWait = 0;
@@ -168,7 +185,7 @@ function setT(v) { pause(); t = clamp(v, 0, total(P)); scrollToT(); draw(); }
 tl.addEventListener('scroll', () => { if (playing || drag || Math.abs(tl.scrollLeft - expect) < 2) return; expect = tl.scrollLeft; t = clamp(expect / pps, 0, total(P)); showTime(); draw(); }, { passive: true });
 tl.addEventListener('pointerdown', (e) => {
   if (playing) pause();
-  if (e.pointerType !== 'mouse' || e.button || e.target.closest('.h,.plus,.hint,.it.song.sel,.it.text.sel')) return;
+  if (e.pointerType !== 'mouse' || e.button || e.target.closest('.h,.plus,.cut,.hint,.it.song.sel,.it.text.sel')) return;
   const x0 = e.clientX, s0 = tl.scrollLeft; let moved = false; // мышкой ленту тянем, как пальцем
   const mv = (q) => { if (Math.abs(q.clientX - x0) > 4) moved = true; if (moved) tl.scrollLeft = s0 - (q.clientX - x0); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) addEventListener('click', (q) => { q.stopPropagation(); q.preventDefault(); }, { capture: true, once: true }); setTimeout(() => {}, 0); };
@@ -203,14 +220,19 @@ function drawTimeline() {
   for (const { c, start } of layout(P)) {
     const m = media.get(c.media), w = clipLen(c) * pps, tw = Math.max(56 * clamp(m.w / m.h, .6, 1.8), w / 80), inner = [];
     if (m.thumbs.length) for (let px = 0; px < w; px += tw) { const st = c.in + px / pps * c.speed; let b = m.thumbs[0]; for (const q of m.thumbs) if (q.t <= st + .01) b = q; inner.push(h('span', { class: 'th', style: `left:${px}px;width:${tw + 1}px;background-image:url(${b.url})` })); }
-    const tags = [c.speed !== 1 && '×' + String(c.speed).replace('.', ','), !plainFx(c.fx) && 'картинка', m.audio && !c.vol && 'без звука'].filter(Boolean).join(' · ');
+    const tags = [c.eff !== 'none' && EFFECTS.find((q) => q[0] === c.eff)[1].toLowerCase(), c.speed !== 1 && '×' + String(c.speed).replace('.', ','), !plainFx(c.fx) && 'картинка', m.audio && !c.vol && 'без звука'].filter(Boolean).join(' · ');
     if (tags) inner.push(h('span', { class: 'lb' }, tags));
     item('clips', c, start, clipLen(c), y1, `Кусок «${m.name}», ${fmt(clipLen(c))}`, inner);
   }
+  layout(P).forEach((q, i, L) => { // кнопка перехода на стыке
+    if (!i || sel && sel.k === 'clips' || (q.end - q.start) * pps < 34 || (L[i - 1].end - L[i - 1].start) * pps < 34) return;
+    kids.push(h('button', { class: 'cut' + (q.c.tr !== 'none' ? ' on' : ''), style: `left:${left(q.start) - 15}px;top:${y1 + 14}px`, 'aria-label': 'Переход между кусками', onclick: () => { cutId = q.c.id; sel = null; panel = 'trans'; setT(q.start); refresh(); } }, icon('trans')));
+  });
   kids.push(h('button', { class: 'plus', style: `left:${left(T) + 22}px;top:${y1}px`, 'aria-label': 'Добавить видео или фото', onclick: () => $('fv').click() }, icon('plus')));
   S.forEach((s, i) => {
     const m = media.get(s.media), len = songLen(s), w = len * pps, inner = [];
     if (m.peaks && m.peaks.length) { const c = document.createElement('canvas'), n = c.width = clamp(Math.round(w), 1, 3000); c.height = 44; const g = c.getContext('2d'); g.fillStyle = '#8ff0b8'; for (let px = 0; px < n; px += 3) { const a = (s.in + px / n * len) * 20 | 0, b = Math.max(a + 1, (s.in + (px + 3) / n * len) * 20 | 0); let v = 0; for (let j = a; j < b; j++) v = Math.max(v, m.peaks[j] || 0); const hh = Math.max(2, v * 42 * Math.min(1, songGain(s, s.start + px / n * len))); g.fillRect(px, 44 - hh, 2, hh); } inner.push(c); }
+    if (m.beats && pps > 18) { const g = document.createElement('canvas'), n = g.width = clamp(Math.round(w), 1, 3000); g.height = 44; const q = g.getContext('2d'); q.fillStyle = '#ffc821'; for (const b of m.beats) if (b >= s.in && b < s.out) q.fillRect((b - s.in) / len * n - 1, 36, 2.5, 8); inner.push(g); }
     inner.push(h('span', { class: 'lb' }, m.name));
     if (s.start + len > T) inner.push(h('span', { class: 'late', style: `width:${Math.min(w, (s.start + len - T) * pps)}px` }));
     item('songs', s, s.start, len, y2 + sr[i] * 42, `Песня «${m.name}»`, inner);
@@ -227,15 +249,16 @@ function dragging(e, mv, done) {
   addEventListener('pointermove', m); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 function snapTo(v, skip) { // липнет к началу, стыкам, соседним песням и бегунку
-  const pts = [0, t, total(P), ...layout(P).map((x) => x.end), ...P.songs.filter((s) => s.id !== skip).flatMap((s) => [s.start, s.start + songLen(s)])];
+  const pts = [0, t, total(P), ...layout(P).map((x) => x.end), ...(skip && P.songs.some((s) => s.id === skip) ? [] : beats(P, media)), ...P.songs.filter((s) => s.id !== skip).flatMap((s) => [s.start, s.start + songLen(s)])];
   let b = v, d = 8 / pps; for (const q of pts) if (Math.abs(q - v) < d) { d = Math.abs(q - v); b = q; } return b;
 }
+function snapBeat(v) { let b = v, d = 8 / pps; for (const q of beats(P, media)) if (Math.abs(q - v) < d) { d = Math.abs(q - v); b = q; } return b; }
 function trim(e, k, x, side) {
   const o = { ...x };
   if (k === 'clips') {
     const m = media.get(x.media), start = layout(P).find((q) => q.c.id === x.id).start;
     dragging(e, (d) => {
-      if (side === 'l') x.in = clamp(o.in + d * x.speed, 0, o.out - MIN * x.speed); else x.out = clamp(o.out + d * x.speed, o.in + MIN * x.speed, m.dur);
+      if (side === 'l') x.in = clamp(o.in + d * x.speed, 0, o.out - MIN * x.speed); else x.out = clamp(o.in + (snapBeat(start + clipLen(o) + d) - start) * x.speed, o.in + MIN * x.speed, m.dur);
       if (m.kind === 'image' && side === 'l') { x.in = 0; x.out = clamp(o.out - d, MIN, m.dur); }
       const keep = t; t = side === 'l' ? start : start + clipLen(x) - .01; edge = side === 'l' ? x.in : Math.max(x.in, x.out - .03); draw(); t = keep;
     }, () => { t = side === 'l' ? start : Math.max(start, start + clipLen(x) - .04); auto(); });
@@ -251,8 +274,8 @@ function move(e, k, x) {
 const auto = () => { if (!P.hand) spread(P, media); }; // пока песни не двигали руками, раскладываем сами
 
 // ---------- действия ----------
-function select(s) { sel = s; if (!s && panel !== 'fx' && panel !== 'format') panel = null; else if (s) panel = null; refresh(); }
-const fresh = (m) => ({ id: uid(), media: m.id, in: 0, out: m.kind === 'image' ? 3 : m.dur, speed: 1, vol: 1, rot: 0, flip: false, fin: 0, fout: 0, fx: { ...FX0 } });
+function select(s) { sel = s; if (!s && panel !== 'fx' && panel !== 'format' && panel !== 'auto') panel = null; else if (s) panel = null; refresh(); }
+const fresh = (m) => ({ id: uid(), media: m.id, in: 0, out: m.kind === 'image' ? 3 : m.dur, speed: 1, vol: 1, rot: 0, flip: false, fin: 0, fout: 0, fx: { ...FX0 }, tr: 'none', trd: .5, eff: 'none', effk: .6, zoom: 1, px: 0, py: 0 });
 let busyN = 0; const busy = (s) => { $('busy').hidden = !s; if (s) $('busy').textContent = s; };
 async function addVisual(files) {
   pause(); const made = []; let i = 0; busyN++;
@@ -278,7 +301,8 @@ async function addSongs(files) {
   }
   auto(); const s = P.songs[P.songs.length - 1]; sel = made.length === 1 && P.songs.length === 1 ? { k: 'songs', id: s.id } : null; panel = sel ? 'song' : null; commit();
   if (P.songs.length > 1) toast(P.hand ? 'Песня добавлена. Двигай её по ленте.' : 'Песни разложены по ролику с плавным переходом.');
-  for (const m of made) { await makePeaks(m); if (m.badAudio) toast(`«${m.name}»: браузер не может разобрать этот звук, в готовый ролик он не попадёт.`, 7000); drawTimeline(); }
+  for (const m of made) m.ready = makePeaks(m);
+  for (const m of made) { await m.ready; if (m.badAudio) toast(`«${m.name}»: браузер не может разобрать этот звук, в готовый ролик он не попадёт.`, 7000); drawTimeline(); }
 }
 $('fv').onchange = $('fa').onchange = $('fav').onchange = (e) => { const f = [...e.target.files], id = e.target.id; e.target.value = ''; if (f.length) id === 'fv' ? addVisual(f) : addSongs(f); };
 document.querySelector('[data-act=add]').onclick = () => $('fv').click();
@@ -295,7 +319,7 @@ function split() {
     const b = { ...s, id: uid(), start: t, in: s.in + d, fin: 0 }; s.out = s.in + d; s.fout = 0; P.songs.splice(P.songs.indexOf(s) + 1, 0, b); P.hand = true; sel = { k: 'songs', id: b.id };
   } else {
     const x = at(P, t), d = t - x.start; if (d < MIN || x.end - t < MIN) return toast('Поставь бегунок внутрь куска, где резать.');
-    const c = x.c, b = { ...c, fx: { ...c.fx }, id: uid(), in: c.in + d * c.speed, fin: 0 }; c.out = b.in; c.fout = 0; P.clips.splice(P.clips.indexOf(c) + 1, 0, b); sel = { k: 'clips', id: b.id };
+    const c = x.c, b = { ...c, fx: { ...c.fx }, id: uid(), in: c.in + d * c.speed, fin: 0, tr: 'none' }; c.out = b.in; c.fout = 0; P.clips.splice(P.clips.indexOf(c) + 1, 0, b); sel = { k: 'clips', id: b.id };
     if (media.get(c.media).kind === 'image') { b.out -= b.in; b.in = 0; }
   }
   commit();
@@ -307,18 +331,18 @@ function dup() {
   l.splice(l.indexOf(x) + 1, 0, b); if (sel.k === 'clips') auto(); sel = { k: sel.k, id: b.id }; commit();
 }
 function shift(d) { pause(); const l = P.clips, i = l.findIndex((c) => c.id === sel.id), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; t = layout(P)[j].start; commit(); }
-function addText() { pause(); const T = total(P), s = Math.min(t, Math.max(0, T - .5)), x = { id: uid(), text: 'Текст', start: s, end: Math.min(T, s + 3), x: .5, y: .5, size: 11, color: '#ffffff', style: 'shadow' }; P.texts.push(x); t = s; sel = { k: 'texts', id: x.id }; panel = 'text'; commit(); const a = $('panel').querySelector('textarea'); if (a) { a.focus(); a.select(); } }
+function addText() { pause(); const T = total(P), s = Math.min(t, Math.max(0, T - .5)), x = { id: uid(), text: 'Текст', start: s, end: Math.min(T, s + 3), x: .5, y: .5, size: 11, color: '#ffffff', style: 'shadow', anim: 'none' }; P.texts.push(x); t = s; sel = { k: 'texts', id: x.id }; panel = 'text'; commit(); const a = $('panel').querySelector('textarea'); if (a) { a.focus(); a.select(); } }
 
 // ---------- кнопки и ползунки ----------
 function tool(ic, name, fn, on, off) { return h('button', { class: on ? 'on' : '', onclick: fn, disabled: !!off }, icon(ic), name); }
 const open = (n) => () => { panel = panel === n ? null : n; refresh(); };
 function drawTools() {
   const T = $('tools'), x = get(); let k;
-  if (!x) k = [tool('plus', 'Видео', () => $('fv').click()), tool('music', 'Музыка', () => P.songs.length ? open('music')() : $('fa').click(), panel === 'music'), tool('fx', 'Картинка', open('fx'), panel === 'fx'), tool('cut', 'Разрезать', split), tool('text', 'Текст', addText), tool('frame', 'Формат', open('format'), panel === 'format')];
+  if (!x) k = [tool('plus', 'Видео', () => $('fv').click()), tool('music', 'Музыка', () => P.songs.length ? open('music')() : $('fa').click(), panel === 'music'), tool('auto', 'Авто', open('auto'), panel === 'auto'), tool('fx', 'Картинка', open('fx'), panel === 'fx'), tool('cut', 'Разрезать', split), tool('text', 'Текст', addText), tool('frame', 'Формат', open('format'), panel === 'format')];
   else {
     const back = h('button', { class: 'back', 'aria-label': 'Снять выделение', onclick: () => select(null) }, icon('back'));
     const tail = [tool('copy', 'Копия', dup), tool('del', 'Удалить', del)], i = P.clips.indexOf(x), m = media.get(x.media);
-    if (sel.k === 'clips') k = [back, tool('fx', 'Картинка', open('fx'), panel === 'fx'), tool('cut', 'Разрезать', split), m.kind === 'video' && tool('speed', 'Скорость', open('speed'), panel === 'speed'), m.audio && tool('vol', 'Звук', open('vol'), panel === 'vol'), tool('fade', 'Плавность', open('fade'), panel === 'fade'), tool('turn', 'Поворот', open('turn'), panel === 'turn'), tool('left', 'Раньше', () => shift(-1), 0, i === 0), tool('right', 'Позже', () => shift(1), 0, i === P.clips.length - 1), ...tail].filter(Boolean);
+    if (sel.k === 'clips') k = [back, tool('fx', 'Картинка', open('fx'), panel === 'fx'), tool('auto', 'Эффект', open('eff'), panel === 'eff'), tool('cut', 'Разрезать', split), m.kind === 'video' && tool('speed', 'Скорость', open('speed'), panel === 'speed'), m.audio && tool('vol', 'Звук', open('vol'), panel === 'vol'), tool('fade', 'Плавность', open('fade'), panel === 'fade'), tool('turn', 'Кадр', open('turn'), panel === 'turn'), tool('left', 'Раньше', () => shift(-1), 0, i === 0), tool('right', 'Позже', () => shift(1), 0, i === P.clips.length - 1), ...tail].filter(Boolean);
     if (sel.k === 'songs') k = [back, tool('vol', 'Громкость', open('song'), panel === 'song'), tool('cut', 'Разрезать', split), ...tail];
     if (sel.k === 'texts') k = [back, tool('text', 'Изменить', open('text'), panel === 'text'), ...tail];
   }
@@ -334,7 +358,20 @@ function slider(name, val, min, max, step, show, set, reset) {
 }
 const chips = (list, cur, fn) => h('div', { class: 'chips' }, ...list.map(([v, n]) => h('button', { 'aria-pressed': (v === cur) + '', onclick: () => fn(v) }, n)));
 const pct = (v) => Math.round(v * 100) + '%', sec = (v) => v ? v.toFixed(1).replace('.', ',') + ' с' : 'нет';
-const LOOKS = [['Как снято', {}], ['Кино', { dark: .12, contrast: .28, sat: -.15, warm: .12, vig: .35 }], ['Ночь', { dark: .42, contrast: .3, sat: -.1, warm: -.35, vig: .5 }], ['Сочно', { contrast: .18, sat: .4, bright: .05 }], ['Ч/б', { sat: -1, contrast: .3 }], ['Тёплый', { warm: .5, sat: .1 }], ['Холодный', { warm: -.5, contrast: .1 }]];
+let cutId = null, peekT = 0;
+function peek(from, to) { // сразу показать, как выглядит
+  pause(); t = clamp(from, 0, total(P)); clearTimeout(peekT); setTimeout(async () => { for (let i = 0; i < 20 && tailing; i++) await new Promise((r) => setTimeout(r, 60)); if (playing) return; play(); peekT = setTimeout(() => { if (playing) { pause(); setT(Math.min(to, total(P))); } }, (to - from) * 1000 + 250); }, 30);
+}
+$('play').addEventListener('click', () => clearTimeout(peekT));
+async function autoCut(style) {
+  if (P.clips.length < 2) return toast('Для автомонтажа добавь хотя бы два видео или фото.');
+  if (P.songs.length) { busy('Слушаю ритм песни'); await Promise.all(P.songs.map((s) => media.get(s.media).ready)); busy(null); }
+  pause(); const n = { fast: 2, beat: 4, calm: 8 }[style], cut = beatCut(P, media, n, auto), set = { fast: ['zoom', 'slide', 'flash', 'spin', 'up', 'glitch'], calm: ['mix'], beat: null }[style];
+  if (set) P.clips.forEach((c, i) => { c.tr = i ? set[(i - 1) % set.length] : 'none'; c.trd = style === 'calm' ? .8 : .4; const img = media.get(c.media).kind === 'image'; c.eff = style === 'fast' ? (img ? 'in' : 'pulse') : img ? (i % 2 ? 'out' : 'in') : 'none'; c.effk = style === 'fast' && !img ? .35 : .4; });
+  t = 0; pps = clamp(Math.max((tl.clientWidth || innerWidth) * .8 / total(P), 60 / Math.min(...P.clips.map(clipLen))), 4, 120); commit(); toast(cut ? 'Готово: стыки попадают в ритм. Нажми «Играть».' : P.songs.length ? 'Ритм в песне не нашёлся, длину кусков не менял.' : 'Готово. Добавь песню, и стыки можно будет поставить в ритм.');
+}
+const ANIMS = [['none', 'Нет'], ['fade', 'Проявление'], ['pop', 'Прыжок'], ['up', 'Снизу'], ['type', 'Печать']];
+const LOOKS = [['Как снято', {}], ['Кино', { dark: .12, contrast: .28, sat: -.15, warm: .12, vig: .35 }], ['Ночь', { dark: .42, contrast: .3, sat: -.1, warm: -.35, vig: .5 }], ['Сочно', { contrast: .18, sat: .4, bright: .05 }], ['Ч/б', { sat: -1, contrast: .3 }], ['Закат', { warm: .75, sat: .3, contrast: .12, vig: .25 }], ['Неон', { sat: .75, contrast: .4, dark: .15, warm: -.2 }], ['Мягкий', { contrast: -.25, bright: .12, sat: -.1, warm: .12 }], ['Драма', { contrast: .55, sat: -.45, dark: .2, vig: .6 }], ['Тёплый', { warm: .5, sat: .1 }], ['Холодный', { warm: -.5, contrast: .1 }]];
 let panelKey = '';
 function drawPanel() {
   const box = $('panel'), x = get(); let title = '', body = null;
@@ -346,6 +383,13 @@ function drawPanel() {
     body = [chips(LOOKS.map(([n]) => [n, n]), cur && cur[0], (n) => { for (const c of list) c.fx = { ...FX0, ...LOOKS.find((l) => l[0] === n)[1] }; commit(); }),
       S('Затемнение', 'dark', 0), S('Контраст', 'contrast', -1), S('Яркость', 'bright', -1), S('Насыщенность', 'sat', -1), S('Теплота', 'warm', -1), S('Тёмные края', 'vig', 0),
       x && P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) c.fx = { ...x.fx }; commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null];
+  } else if (panel === 'auto') {
+    title = 'Автомонтаж'; body = [h('p', { class: 'cap' }, 'Подрежет куски под удары песни и расставит переходы. Вернуть всё можно стрелкой «Отменить».'), h('button', { class: 'wide main', onclick: () => autoCut('fast') }, 'Динамично, как в TikTok'), h('button', { class: 'wide', onclick: () => autoCut('calm') }, 'Спокойно, с растворением'), h('button', { class: 'wide', onclick: () => autoCut('beat') }, 'Только попасть в ритм')];
+  } else if (panel === 'trans') {
+    const L = layout(P), i = L.findIndex((q) => q.c.id === cutId); if (i < 1) { panel = null; return drawPanel(); } const c = L[i].c, show = () => { commit(); if (c.tr !== 'none') peek(L[i].start - .6, L[i].start + c.trd + .4); };
+    title = 'Переход'; body = [chips(TRANS, c.tr, (v) => { c.tr = v; show(); }), slider('Длина', c.trd, .2, 1.5, .05, sec, (v) => { c.trd = v; }), P.clips.length > 2 ? h('button', { class: 'wide', onclick: () => { P.clips.forEach((q, j) => { if (j) { q.tr = c.tr; q.trd = c.trd; } }); commit(); toast('Поставил на все стыки.'); } }, 'Поставить на все стыки') : null];
+  } else if (x && panel === 'eff') {
+    const q = layout(P).find((y) => y.c.id === x.id); title = 'Эффект'; body = [chips(EFFECTS, x.eff, (v) => { x.eff = v; commit(); if (v !== 'none') peek(q.start, Math.min(q.end, q.start + 2.5)); }), slider('Сила', x.effk, .1, 1, .01, pct, (v) => { x.effk = v; }), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) { c.eff = x.eff; c.effk = x.effk; } commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null];
   } else if (panel === 'music') {
     title = 'Музыка'; body = [h('button', { class: 'wide main', onclick: () => $('fa').click() }, 'Добавить песню с устройства'), h('button', { class: 'wide', onclick: () => $('fav').click() }, 'Взять звук из видео'),
       P.songs.length ? h('button', { class: 'wide', onclick: () => { P.hand = false; spread(P, media); commit(); toast('Готово: песни идут подряд на весь ролик.'); } }, 'Разложить песни по ролику') : null,
@@ -355,11 +399,12 @@ function drawPanel() {
   } else if (x && panel === 'speed') { title = 'Скорость'; const set = (v) => { const L = layout(P).find((q) => q.c.id === x.id), k = clamp((t - L.start) / (L.end - L.start), 0, 1); x.speed = v; const n = layout(P).find((q) => q.c.id === x.id); if (t >= L.start && t <= L.end) t = n.start + k * (n.end - n.start); auto(); commit(); }; body = [chips([[.25, '×0,25'], [.5, '×0,5'], [.75, '×0,75'], [1, 'Обычная'], [1.25, '×1,25'], [1.5, '×1,5'], [2, '×2'], [3, '×3'], [4, '×4']], x.speed, set), h('p', { class: 'cap' }, 'Высота звука меняется вместе со скоростью.')]; }
   else if (x && panel === 'vol') { title = 'Звук видео'; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; }, 1), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) c.vol = x.vol; commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null]; }
   else if (x && panel === 'fade') { title = 'Плавность'; const mx = Math.min(3, clipLen(x) / 2); body = [slider('Появление', Math.min(x.fin, mx), 0, mx, .05, sec, (v) => { x.fin = v; }), slider('Затухание', Math.min(x.fout, mx), 0, mx, .05, sec, (v) => { x.fout = v; }), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) { c.fin = Math.min(x.fin, clipLen(c) / 2); c.fout = Math.min(x.fout, clipLen(c) / 2); } commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null]; }
-  else if (x && panel === 'turn') { title = 'Поворот'; body = [h('div', { class: 'chips' }, h('button', { onclick: () => { x.rot = (x.rot + 90) % 360; commit(); } }, 'Повернуть на 90°'), h('button', { 'aria-pressed': x.flip + '', onclick: () => { x.flip = !x.flip; commit(); } }, 'Зеркально'))]; }
+  else if (x && panel === 'turn') { title = 'Кадр'; body = [slider('Увеличить', x.zoom, 1, 4, .01, pct, (v) => { x.zoom = v; hold(x); }, 1), h('p', { class: 'cap' }, 'Увеличенную картинку двигай пальцем прямо в кадре.'), h('div', { class: 'chips' }, h('button', { onclick: () => { x.rot = (x.rot + 90) % 360; commit(); } }, 'Повернуть на 90°'), h('button', { 'aria-pressed': x.flip + '', onclick: () => { x.flip = !x.flip; commit(); } }, 'Зеркально'))]; }
   else if (x && panel === 'song') { const mx = Math.min(10, songLen(x) / 2); title = media.get(x.media).name; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; }, 1), slider('Нарастание', Math.min(x.fin, mx), 0, mx, .1, sec, (v) => { x.fin = v; P.hand = true; }), slider('Затухание', Math.min(x.fout, mx), 0, mx, .1, sec, (v) => { x.fout = v; P.hand = true; }), P.clips.some((c) => media.get(c.media).audio) ? slider('Звук видео', P.clips.find((c) => media.get(c.media).audio).vol, 0, 2, .01, pct, (v) => { for (const c of P.clips) c.vol = v; }, 1) : null, h('button', { class: 'wide', onclick: () => $('fa').click() }, 'Добавить ещё песню')]; }
   else if (x && panel === 'text') {
     title = 'Текст'; const a = h('textarea', { 'aria-label': 'Надпись', maxlength: 300 }); a.value = x.text; a.oninput = () => { x.text = a.value; draw(); }; a.onchange = commit;
     body = [a, chips([['shadow', 'С тенью'], ['outline', 'С обводкой'], ['plate', 'На плашке'], ['plain', 'Простой']], x.style, (v) => { x.style = v; commit(); }),
+      h('p', { class: 'cap' }, 'Появление'), chips(ANIMS, x.anim, (v) => { x.anim = v; commit(); if (v !== 'none') peek(x.start, x.end); }),
       h('div', { class: 'chips' }, ...[['#ffffff', 'Белый'], ['#ffc821', 'Жёлтый'], ['#ff4636', 'Красный'], ['#ff6fb5', 'Розовый'], ['#8a4dff', 'Фиолетовый'], ['#39b5f2', 'Голубой'], ['#1fae5b', 'Зелёный'], ['#000000', 'Чёрный']].map(([c, n]) => h('button', { class: 'col', style: `--c:${c};background:${c}`, 'aria-label': n, 'aria-pressed': (x.color === c) + '', onclick: () => { x.color = c; commit(); } }))),
       slider('Размер', x.size, 3, 40, .5, (v) => String(Math.round(v)), (v) => { x.size = v; }), h('p', { class: 'cap' }, 'Двигай надпись пальцем прямо на картинке.')];
   } else panel = null;
@@ -372,14 +417,20 @@ function refresh() {
   const has = P.clips.length > 0;
   $('empty').hidden = has; $('edit').hidden = $('tools').hidden = !has; $('view').hidden = !has; $('save').disabled = !has; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (!has) { panel = null; sel = null; }
-  drawPanel(); if (has) { drawTools(); drawTimeline(); scrollToT(); } sizeView(); if (!playing) draw();
+  if (has) getTails(); drawPanel(); if (has) { drawTools(); drawTimeline(); scrollToT(); } sizeView(); if (!playing) draw();
 }
 new ResizeObserver(() => { sizeView(); if (P.clips.length) { drawTimeline(); scrollToT(); } if (!playing) draw(); }).observe($('stage'));
 
+function hold(c) { const m = (c.zoom - 1) / 2; c.px = clamp(c.px, -m, m); c.py = clamp(c.py, -m, m); } // чтобы картинка не уехала из кадра
 // Надпись двигаем прямо на картинке.
 $('view').addEventListener('pointerdown', (e) => {
   const c = $('view'), r = c.getBoundingClientRect(), g = document.createElement('canvas').getContext('2d'), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
   const hit = [...textsAt(P, t)].reverse().find((x) => { const L = layoutText(g, x, c.width, c.height), m = 14 * c.width / r.width; return Math.abs(px - L.cx) < L.w / 2 + m && Math.abs(py - L.cy) < L.h / 2 + m; });
+  const c0 = !hit && sel && sel.k === 'clips' && get();
+  if (c0 && c0.zoom > 1 && at(P, t).c === c0) { pause(); const ox = c0.px, oy = c0.py, pid = e.pointerId;
+    const mv = (q) => { if (q.pointerId !== pid) return; c0.px = ox + (q.clientX - e.clientX) / r.width; c0.py = oy + (q.clientY - e.clientY) / r.height; hold(c0); draw(); };
+    const up = (q) => { if (q.pointerId !== pid) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); commit(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (!hit) { playing ? pause() : play(); return; }
   pause(); const id = hit.id; if (!sel || sel.id !== id) { sel = { k: 'texts', id }; panel = null; refresh(); }
   const x = get(), ox = x.x, oy = x.y, pid = e.pointerId;

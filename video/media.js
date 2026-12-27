@@ -1,6 +1,6 @@
 // Открывает файлы пользователя: размеры, частота кадров, битрейт, кадры для ленты.
 import { Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
-import { peaks } from './audio.js';
+import { analyze } from './audio.js';
 
 let nid = 1;
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|avif|gif|bmp)$/i.test(f.name);
@@ -65,4 +65,4 @@ export async function openSong(file) {
   }
   return m;
 }
-export async function makePeaks(m) { try { m.peaks = await peaks(m.file, m.fromVideo); } catch (e) { m.peaks = []; m.badAudio = true; } }
+export async function makePeaks(m) { try { const r = await analyze(m.file, m.fromVideo); m.beats = r.beats; m.peaks = r.peaks; } catch (e) { m.peaks = []; m.badAudio = true; } }

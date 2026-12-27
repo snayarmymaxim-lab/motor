@@ -2,7 +2,7 @@
 import { Input, BlobSource, ALL_FORMATS, Output, Mp4OutputFormat, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, EncodedPacketSink, EncodedVideoPacketSource, VideoSampleSink, canEncodeVideo, canEncodeAudio } from 'mediabunny';
 import { Renderer, FONT } from './render.js';
 import { mix, RATE } from './audio.js';
-import { layout, total, clipFade, songGain, songLen, textsAt, frame, canCopy, bitrate } from './model.js';
+import { layout, total, clipFade, look, songGain, songLen, textsAt, frame, canCopy, bitrate } from './model.js';
 
 const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 export class Cancelled extends Error {}
@@ -91,6 +91,7 @@ async function run(P, media, v, signal, progress) {
     for (const x of L) { const m = media.get(x.c.media); if (m.kind === 'video' && m.audio && x.c.vol > 0) items.push({ file: m.file, isVideo: true, start: x.start, end: x.end, in: x.c.in, speed: x.c.speed, gain: (t) => x.c.vol * clipFade(x, t) }); }
     for (const s of P.songs) if (s.vol > 0 && s.start < T) { const m = media.get(s.media); if (m.badAudio) continue; items.push({ file: m.file, isVideo: m.fromVideo, start: s.start, end: Math.min(T, s.start + songLen(s)), in: s.in, speed: 1, gain: (t) => songGain(s, t) }); }
 
+    await Promise.all(P.songs.map((s) => media.get(s.media).ready)); // ритм нужен эффектам
     let vs, canvas;
     if (v.copy) { vs = new EncodedVideoPacketSource(v.codec); }
     else {
@@ -132,13 +133,17 @@ async function run(P, media, v, signal, progress) {
       const minGap = .8 / v.fps; let lastT = -1, beat = performance.now();
       const put = async (t, dur, x) => {
         stop(); await audioTo(t + 1);
-        gl.draw({ fx: x.c.fx, fit: P.fit, rot: x.c.rot, flip: x.c.flip, fade: clipFade(x, t), texts: textsAt(P, t) });
+        gl.draw({ ...look(P, media, x, t), texts: textsAt(P, t) });
         if (gl.lost) throw new Error('Браузер отключил видеокарту. Закрой лишние вкладки и попробуй ещё раз.');
         await vs.add(t, Math.max(.001, dur)); lastT = t; progress(Math.min(1, t / T));
         if (performance.now() - beat > 60) { await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); beat = performance.now(); }
       };
+      let was = null;
       for (const x of L) {
-        const m = media.get(x.c.media), end = x.end;
+        const m = media.get(x.c.media), end = x.end, step = 1 / v.fps;
+        if (was && x.c.tr !== 'none') gl.hold(null, look(P, media, was, was.end - .001)); was = x;
+        const moving = x.c.tr !== 'none' || x.c.eff !== 'none' || x.c.fin || x.c.fout || P.texts.some((q) => q.end > x.start && q.start < end);
+        const fill = async (to) => { while (moving && to - lastT > 1.6 * step) await put(lastT + step, step, x); }; // в замедлении эффекты идут плавно
         if (m.kind === 'image') {
           gl.upload(m.bmp, m.w, m.h, 0, false, true);
           const n = Math.max(1, Math.round((end - x.start) * v.fps)); for (let i = 0; i < n; i++) await put(x.start + i / v.fps, 1 / v.fps, x);
@@ -151,6 +156,7 @@ async function run(P, media, v, signal, progress) {
             try {
               const first = !any, t = first ? x.start : x.start + (s.timestamp - x.c.in) / x.c.speed;
               if (t >= end - 1e-4 || (!first && t - lastT < minGap)) continue; // лишние кадры при ускорении
+              if (!first) await fill(t);
               any = true;
               const f = s.toVideoFrame();
               try { gl.upload(f, s.squarePixelWidth, s.squarePixelHeight, s.rotation, s.flip); } finally { f.close(); }
@@ -158,6 +164,7 @@ async function run(P, media, v, signal, progress) {
               // При замедлении и на стыке с титрами кадр просто держится до следующего.
             } finally { s.close(); }
           }
+          if (any) await fill(end);
           if (!any) throw Object.assign(new Error(`Не получилось прочитать кадры из «${m.name}».`), { fatal: true });
         } finally { input.dispose(); }
       }

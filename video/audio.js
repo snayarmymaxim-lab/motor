@@ -134,12 +134,26 @@ export async function* mix(items, duration) {
   } finally { for (const r of open.values()) await r.close(); }
 }
 
-// Рисунок громкости для дорожки песни: 20 точек в секунду.
-export async function peaks(file, isVideo) {
-  const res = [];
+// Рисунок громкости (20 точек в секунду) и удары ритма.
+export async function analyze(file, isVideo) {
+  const res = [], low = [], all = []; let y1 = 0, y2 = 0;
   for await (const p of pieces(file, 0, Infinity, isVideo)) {
     const n = p.ch[0].length, step = p.rate / 20;
-    for (let i = 0; i < n; i += 4) { const k = ((p.ts * p.rate + i) / step) | 0; if (k >= 0) { const v = Math.abs(p.ch[0][i]); if (!(res[k] >= v)) res[k] = v; } }
+    for (let i = 0; i < n; i += 4) { const k = ((p.ts * p.rate + i) / step) | 0; if (k >= 0) { const s = (p.ch[0][i] + p.ch[1][i]) / 2, a = 1 - Math.exp(-2 * Math.PI * 160 * 4 / p.rate), j = ((p.ts * p.rate + i) / p.rate * 100) | 0; y1 += a * (s - y1); y2 += a * (y1 - y2); low[j] = (low[j] || 0) + y2 * y2; all[j] = (all[j] || 0) + s * s; const v = Math.abs(p.ch[0][i]); if (!(res[k] >= v)) res[k] = v; } }
   }
-  return Array.from(res, (v) => v || 0);
+  return { peaks: Array.from(res, (v) => v || 0), beats: findBeats(low, all) };
+}
+function findBeats(low, all) {
+  const n = all.length; if (n < 300) return [];
+  const on = new Float32Array(n), db = (a, i) => Math.log(1e-3 + Math.sqrt((a[i] || 0) / 120));
+  for (let i = 2; i < n; i++) on[i] = Math.max(0, db(low, i) - db(low, i - 2)) * 1.5 + Math.max(0, db(all, i) - db(all, i - 2));
+  let m = 0; for (const v of on) m += v; m /= n; let sd = 0; for (const v of on) sd += (v - m) ** 2; sd = Math.sqrt(sd / n); if (sd < .02) return [];
+  for (let i = 0; i < n; i++) on[i] = Math.min(6, on[i] / sd);
+  const ac = (L) => { let s = 0; for (let i = L; i < n; i++) s += on[i] * on[i - L]; return s / (n - L); };
+  const score = (L) => Math.max(ac(L - 1), ac(L), ac(L + 1)); let P = 50, top = 0; // темп от 65 до 185 ударов в минуту
+  for (let L = 32; L <= 92; L++) { const v = (score(L) + .5 * score(2 * L)) * Math.exp(-.5 * (Math.log2(L / 50) / .7) ** 2); if (v > top) { top = v; P = L; } }
+  const S = new Float32Array(n), from = new Int32Array(n).fill(-1), a = Math.round(P * .6), b = Math.round(P * 1.6), cost = Array.from({ length: b + 1 }, (_, k) => k ? 60 * Math.log(k / P) ** 2 : 0);
+  for (let i = 0; i < n; i++) { let best = 0; for (let k = a; k <= b && k <= i; k++) { const v = S[i - k] - cost[k]; if (v > best) { best = v; from[i] = i - k; } } S[i] = best + on[i]; }
+  let i = n - 1; for (let k = Math.max(0, n - b); k < n; k++) if (S[k] > S[i]) i = k;
+  const r = []; for (; i >= 0; i = from[i]) r.push(i / 100); return r.reverse();
 }

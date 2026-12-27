@@ -36,12 +36,45 @@ export function spread(P, media) {
   P.songs.forEach((s, i) => { s.in = 0; s.out = len[i]; s.start = t; t += len[i] - cross; s.fin = i && cross ? cross : 0; s.fout = i < n - 1 ? cross : (t + cross >= T - .01 ? Math.min(1.5, len[i] / 3) : 0); });
 }
 
+// Что нарисовать в момент t: переход от прошлого куска, живой эффект, увеличение.
+export function look(P, media, x, t) {
+  const c = x.c, first = P.clips[0] === c, len = x.end - x.start, d = Math.min(c.trd, len), a = t - x.start;
+  return { fx: c.fx, fit: P.fit, rot: c.rot, flip: c.flip, zoom: c.zoom, px: c.px, py: c.py, fade: clipFade(x, t), time: t,
+    tr: c.tr !== 'none' && !first && a < d ? { type: c.tr, q: Math.max(0, a / d) } : null,
+    eff: c.eff !== 'none' ? { type: c.eff, k: c.effk, prog: Math.max(0, Math.min(1, a / len)), beat: pulse(P, media, t) } : null };
+}
+// Удары всех песен на ленте ролика.
+export function beats(P, media) {
+  const r = []; for (const s of P.songs) for (const b of media.get(s.media).beats || []) if (b >= s.in && b < s.out) r.push(b - s.in + s.start); return r.sort((a, b) => a - b);
+}
+function pulse(P, media, t) {
+  let last = null, any = false;
+  for (const s of P.songs) { const B = media.get(s.media).beats; if (!B || !B.length || !s.vol) continue; any = true; const x = t - s.start + s.in; if (x < s.in || x >= s.out) continue;
+    let lo = 0, hi = B.length; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m] <= x) lo = m + 1; else hi = m; } if (lo && (last == null || x - B[lo - 1] < last)) last = x - B[lo - 1]; }
+  if (!any) last = t % .5; // музыки нет: 120 ударов в минуту
+  return last == null ? 0 : Math.exp(-last * 7);
+}
+// Подрезает куски так, чтобы стыки попадали на каждый n-й удар.
+export function beatCut(P, media, n, relay) {
+  const orig = P.clips.map((c) => c.out); let hits = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const B = beats(P, media); if (B.length < 2) return 0; let t = 0; hits = 0;
+    P.clips.forEach((c, i) => {
+      c.out = orig[i]; const img = media.get(c.media).kind === 'image', max = img ? 30 : clipLen(c), after = B.filter((b) => b > t + .25 && b <= t + max + 1e-3);
+      if (after.length) { c.out = Math.min(orig[i] + (img ? 30 : 0), c.in + (after[Math.min(n, after.length) - 1] - t) * c.speed); hits++; }
+      t += clipLen(c);
+    });
+    relay();
+  }
+  return hits;
+}
+
 export const plainFx = (fx) => !Object.values(fx).some((v) => v);
 // Можно ли взять картинку из исходника как есть, без пережатия.
 export function canCopy(P, media, quality) {
   if (P.clips.length !== 1 || P.texts.length || P.aspect !== 'orig' || quality !== 'orig') return false;
   const c = P.clips[0], m = media.get(c.media);
-  return m.kind === 'video' && ['avc', 'hevc', 'av1', 'vp9'].includes(m.codec) && c.in === 0 && c.out === m.dur && c.speed === 1 && !c.rot && !c.flip && !c.fin && !c.fout && plainFx(c.fx);
+  return m.kind === 'video' && ['avc', 'hevc', 'av1', 'vp9'].includes(m.codec) && c.in === 0 && c.out === m.dur && c.speed === 1 && !c.rot && !c.flip && !c.fin && !c.fout && plainFx(c.fx) && c.eff === 'none' && c.zoom === 1;
 }
 // Битрейт с запасом: не меньше исходника и не меньше того, что нужно такому кадру.
 export function bitrate(P, media, w, h, fps, codec) {
