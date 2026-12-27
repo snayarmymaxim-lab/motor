@@ -1,7 +1,33 @@
 // Сводит звук видео и песен по кусочкам, чтобы длинный ролик не занимал всю память телефона.
 import { Input, BlobSource, ALL_FORMATS, AudioSampleSink, Output, Mp4OutputFormat, BufferTarget, EncodedPacketSink, EncodedAudioPacketSource } from 'mediabunny';
 
+import { layout, total, clipFade, songGain, songLen } from './model.js';
+
 export const RATE = 48000;
+// Всё, что звучит в ролике: звук видео и песни.
+export function sounds(P, media) {
+  const T = total(P), r = [];
+  for (const x of layout(P)) { const m = media.get(x.c.media); if (m.kind === 'video' && m.audio && x.c.vol > 0) r.push({ file: m.file, isVideo: true, start: x.start, end: x.end, in: x.c.in, speed: x.c.speed, gain: (t) => x.c.vol * clipFade(x, t) }); }
+  for (const s of P.songs) if (s.vol > 0 && s.start < T) { const m = media.get(s.media); if (m.badAudio) continue; r.push({ file: m.file, isVideo: m.fromVideo, start: s.start, end: Math.min(T, s.start + songLen(s)), in: s.in, speed: 1, gain: (t) => songGain(s, t) }); }
+  return r;
+}
+// Safari надёжнее всего читает песню целиком. Держим её в памяти в сжатом вдвое виде.
+const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+const whole = new WeakMap();
+export const needWarm = () => typeof AudioDecoder === 'undefined';
+export async function warm(file, isVideo) { for await (const p of pieces(file, 0, .1, isVideo)) if (p) break; }
+function keep(file, make) {
+  if (!whole.has(file)) { const p = make().then((bytes) => new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes)).then((b) => {
+    const ch = []; for (let i = 0; i < b.numberOfChannels; i++) ch.push(b.getChannelData(i));
+    const [l, r] = stereo(ch), pack = (a) => { const o = new Int16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(a[i] * 32767))); return o; };
+    const L = pack(l); return { rate: b.sampleRate, L, R: l === r ? L : pack(r) }; });
+    whole.set(file, p); p.catch(() => whole.delete(file)); }
+  return whole.get(file);
+}
+function* cut({ rate, L, R }, from, to) {
+  const un = (a) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / 32767; return o; };
+  for (let i = Math.max(0, Math.floor(from * rate)), e = Math.min(L.length, to * rate); i < e; i += rate) { const l = un(L.subarray(i, i + rate)); yield { ts: i / rate, rate, ch: [l, L === R ? l : un(R.subarray(i, i + rate))] }; }
+}
 const TAPS = 16, PHASES = 512;
 const tables = new Map();
 function sinc(cut) { // таблица фильтра для смены частоты без свиста и песка
@@ -21,6 +47,7 @@ function sinc(cut) { // таблица фильтра для смены част
 
 // Отрезки звука { ts, rate, ch: [левый, правый] } по порядку, начиная примерно с from секунд.
 async function* pieces(file, from, to, isVideo) {
+  if (whole.has(file) || (isWebKit && !isVideo && file.size < 60e6)) { let w = null; try { w = await keep(file, () => file.arrayBuffer()); } catch (e) { console.warn(e); } if (w) { yield* cut(w, from, to); return; } }
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
     let track = null;
@@ -36,17 +63,15 @@ async function* pieces(file, from, to, isVideo) {
     }
     if (!track && isVideo) return;
     // Старый Safari не умеет разбирать звук по частям: отдаём ему дорожку целиком.
-    let bytes = null;
-    if (isVideo) {
+    const make = async () => {
+      if (!isVideo) return file.arrayBuffer();
       const target = new BufferTarget(), out = new Output({ format: new Mp4OutputFormat(), target });
       const src = new EncodedAudioPacketSource(await track.getCodec()); out.addAudioTrack(src); await out.start();
       const meta = { decoderConfig: await track.getDecoderConfig() }, shift = Math.min(0, await track.getFirstTimestamp());
       for await (const p of new EncodedPacketSink(track).packets()) await src.add(p.clone({ timestamp: p.timestamp - shift }), meta);
-      await out.finalize(); bytes = target.buffer;
-    } else bytes = await file.arrayBuffer();
-    const b = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes);
-    const ch = []; for (let i = 0; i < b.numberOfChannels; i++) ch.push(b.getChannelData(i));
-    yield { ts: 0, rate: b.sampleRate, ch: stereo(ch) };
+      await out.finalize(); return target.buffer;
+    };
+    yield* cut(await keep(file, make), from, to);
   } finally { input.dispose(); }
 }
 function stereo(ch) {
@@ -66,7 +91,7 @@ class Reader { // непрерывное окно исходного звука
     if (!this.rate) { this.rate = rate; this.base = at; }
     if (rate !== this.rate) throw new Error('Частота звука меняется внутри файла');
     const end = this.base + this.len;
-    if (Math.abs(at - end) < rate * .004) at = end; // неточность округления времени в файле
+    if (Math.abs(at - end) < rate * .05) at = end; // неточность округления времени в файле
     const skip = Math.max(0, end - at), n = ch[0].length - skip; if (n <= 0) return;
     const pos = at + skip - this.base, need = pos + n;
     if (need > this.L.length) { const c = Math.max(need, this.L.length * 1.5 | 0), l = new Float32Array(c), q = new Float32Array(c); l.set(this.L.subarray(0, this.len)); q.set(this.R.subarray(0, this.len)); this.L = l; this.R = q; }
@@ -102,7 +127,7 @@ class Reader { // непрерывное окно исходного звука
 
 const FR = 240;
 // items: { file, isVideo, start, end, in, speed, gain(t) }. Отдаёт готовые куски стерео без перегруза.
-export async function* mix(items, duration) {
+export async function* mix(items, duration, from = 0) {
   const total = Math.round(duration * RATE), block = FR * 100, open = new Map();
   let node = 1, prev = null;
   const raw = async (n0) => {
@@ -111,7 +136,7 @@ export async function* mix(items, duration) {
       const s = it.start * RATE, e = it.end * RATE;
       if (e <= n0) { if (open.has(it)) { await open.get(it).close(); open.delete(it); } continue; }
       if (s >= n0 + block) continue;
-      if (!open.has(it)) { const r = new Reader(it); open.set(it, r); await r.open(it.file, it.in - .05, it.in + (it.end - it.start) * it.speed + .2, it.isVideo); }
+      if (!open.has(it)) { const r = new Reader(it), skip = Math.max(0, n0 / RATE - it.start) * it.speed; open.set(it, r); await r.open(it.file, it.in + skip - .05, it.in + (it.end - it.start) * it.speed + .2, it.isVideo); }
       await open.get(it).add(out, n0, block, n0);
     }
     const g = new Float32Array(block / FR); // во сколько раз тише сделать каждый кусочек, чтобы не хрипело
@@ -119,8 +144,8 @@ export async function* mix(items, duration) {
     return { out, g };
   };
   try {
-    prev = await raw(0); node = prev.g[0];
-    for (let n0 = 0; n0 < total; n0 += block) {
+    const n1 = Math.round(from * RATE); prev = await raw(n1); node = prev.g[0];
+    for (let n0 = n1; n0 < total; n0 += block) {
       const next = n0 + block < total ? await raw(n0 + block) : { g: [1] }, { out, g } = prev;
       for (let i = 0; i < g.length; i++) {
         const to = Math.min(g[i], i + 1 < g.length ? g[i + 1] : next.g[0], node + .004);

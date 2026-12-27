@@ -1,8 +1,8 @@
 // Собирает готовый MP4 прямо на устройстве. Ничего никуда не отправляется.
 import { Input, BlobSource, ALL_FORMATS, Output, Mp4OutputFormat, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, EncodedPacketSink, EncodedVideoPacketSource, VideoSampleSink, canEncodeVideo, canEncodeAudio } from 'mediabunny';
 import { Renderer, FONT } from './render.js';
-import { mix, RATE } from './audio.js';
-import { layout, total, clipFade, look, songGain, songLen, textsAt, frame, canCopy, bitrate } from './model.js';
+import { mix, sounds, RATE } from './audio.js';
+import { layout, total, look, textsAt, frame, canCopy, bitrate } from './model.js';
 
 const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 export class Cancelled extends Error {}
@@ -87,10 +87,7 @@ async function run(P, media, v, signal, progress) {
   const stop = () => { if (signal.aborted) throw new Cancelled(); };
   let gl = null, audioIt = null, encErr = null;
   try {
-    const items = [];
-    for (const x of L) { const m = media.get(x.c.media); if (m.kind === 'video' && m.audio && x.c.vol > 0) items.push({ file: m.file, isVideo: true, start: x.start, end: x.end, in: x.c.in, speed: x.c.speed, gain: (t) => x.c.vol * clipFade(x, t) }); }
-    for (const s of P.songs) if (s.vol > 0 && s.start < T) { const m = media.get(s.media); if (m.badAudio) continue; items.push({ file: m.file, isVideo: m.fromVideo, start: s.start, end: Math.min(T, s.start + songLen(s)), in: s.in, speed: 1, gain: (t) => songGain(s, t) }); }
-
+    const items = sounds(P, media);
     await Promise.all(P.songs.map((s) => media.get(s.media).ready)); // ритм нужен эффектам
     let vs, canvas;
     if (v.copy) { vs = new EncodedVideoPacketSource(v.codec); }

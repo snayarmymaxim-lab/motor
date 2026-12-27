@@ -1,6 +1,8 @@
 import { Renderer, FX0, FONT, TRANS, EFFECTS, layoutText } from './render.js';
-import { clipLen, layout, total, at, clipFade, songLen, songGain, textsAt, frame, spread, plainFx, look, beats, beatCut } from './model.js';
+import { clipLen, layout, total, at, songLen, songGain, textsAt, frame, spread, plainFx, look, beats, beatCut } from './model.js';
 import { openVisual, makeThumbs, openSong, makePeaks } from './media.js';
+import { sounds, needWarm, warm } from './audio.js';
+import { Stream } from './sound.js';
 import { plan, exportVideo, Cancelled } from './export.js';
 import { Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
 
@@ -28,24 +30,22 @@ $('undo').onclick = () => jump(past, future); $('redo').onclick = () => jump(fut
 let gl, glErr;
 try { gl = new Renderer($('view')); gl.onrestore = () => draw(); } catch (e) { glErr = e; }
 let ctx = null, clock = 0, raf = 0;
-const pool = [0, 1].map(() => { const el = h('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto' }); el.muted = true; el.preservesPitch = el.webkitPreservesPitch = false; $('pool').append(el); const p = { el, media: null, clip: null, gain: null, want: null }; el.addEventListener('seeked', () => { if (p.want != null) { const w = p.want; p.want = null; seekEl(p, w); } else if (!playing) draw(); }); el.addEventListener('loadeddata', () => { if (!playing) draw(); }); return p; });
+const pool = [0, 1].map(() => { const el = h('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto' }); el.muted = el.defaultMuted = true; el.setAttribute('muted', ''); $('pool').append(el); const p = { el, media: null, clip: null, want: null }; el.addEventListener('seeked', () => { if (p.want != null) { const w = p.want; p.want = null; seekEl(p, w); } else if (!playing) draw(); }); el.addEventListener('loadeddata', () => { if (!playing) draw(); }); return p; });
 let active = null;
-const songEls = new Map();
-
+// Видео в плеерах без звука: весь звук идёт отдельным ровным потоком, а картинка подстраивается под него.
+let sound = null, base = 0, resoundT = 0;
 function audioOn() { // вызывается из нажатия: телефоны разрешают звук только так
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* не везде есть */ }
-  if (!ctx) {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    for (const p of pool) { p.gain = ctx.createGain(); ctx.createMediaElementSource(p.el).connect(p.gain).connect(ctx.destination); p.el.muted = false; }
-  }
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; try { ctx = new A({ sampleRate: 48000, latencyHint: 'playback' }); } catch (e) { ctx = new A(); } }
   if (ctx.state !== 'running') ctx.resume();
-  for (const p of pool) if (!p.free && p.media) { p.free = true; p.el.play().then(() => { if (!playing || active !== p) { p.el.pause(); if (p.ready) seekEl(p, p.at); } }).catch(() => { p.free = false; }); }
-  for (const s of P.songs) { const e = songEl(s); if (!e.free) { e.free = true; e.el.play().then(() => { if (!playing || !e.on) e.el.pause(); }).catch(() => { e.free = false; }); } }
 }
-function songEl(s) {
-  let e = songEls.get(s.id);
-  if (!e) { const el = new Audio(); el.preload = 'auto'; el.src = media.get(s.media).url; const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g).connect(ctx.destination); e = { el, g, on: false }; songEls.set(s.id, e); }
-  return e;
+function hush() { clearTimeout(resoundT); if (sound) { sound.stop(); sound = null; } }
+function resound() { // громкость поменяли на ходу: новый поток подхватывает старый без паузы
+  if (!playing || !rolling) return; clearTimeout(resoundT);
+  resoundT = setTimeout(async () => {
+    const old = sound, s = new Stream(ctx, sounds(P, media), total(P), Math.min(total(P), t + .5)); while (!s.ready) await new Promise((k) => setTimeout(k, 20));
+    if (!playing || sound !== old) return s.stop(); const at = base + s.from; if (old) old.stop(at); sound = s; s.begin(base);
+  }, 180);
 }
 function seekEl(p, time) { if (p.el.readyState < 1) { p.el.addEventListener('loadedmetadata', () => seekEl(p, time), { once: true }); return; } if (p.el.seeking) { p.want = time; return; } if (Math.abs(p.el.currentTime - time) > .004) p.el.currentTime = time; }
 function playerFor(x, keep) {
@@ -108,23 +108,9 @@ function askStill(m, time) {
   }, 350);
 }
 
-function syncSongs(run) {
-  if (!ctx) return;
-  for (const [id, e] of songEls) if (!P.songs.some((s) => s.id === id)) { e.el.pause(); e.el.removeAttribute('src'); e.g.disconnect(); songEls.delete(id); }
-  for (const s of P.songs) {
-    const e = songEl(s), inside = run && t >= s.start && t < s.start + songLen(s);
-    if (inside) {
-      const want = s.in + t - s.start;
-      if (!e.on || Math.abs(e.el.currentTime - want) > .25) { if (Math.abs(e.el.currentTime - want) > .03) e.el.currentTime = want; }
-      if (e.el.paused) e.el.play().catch(() => {});
-      e.g.gain.setTargetAtTime(songGain(s, t), ctx.currentTime, .015);
-    } else if (e.on || !e.el.paused) { e.el.pause(); e.g.gain.value = 0; }
-    e.on = inside;
-  }
-}
-// Время ведут часы, а не видео: песня идёт ровно, даже если следующий кусок замешкался.
+// Время ведёт звук, а не видео: песня идёт ровно, даже если следующий кусок замешкался.
 let rolling = false, began = 0;
-function prep(x, keep) { const p = playerFor(x, keep); p.el.pause(); p.roll = false; p.ready = x.c.id; p.at = x.c.in; if (p.gain) p.gain.gain.value = 0; seekEl(p, x.c.in); return p; }
+function prep(x, keep) { const p = playerFor(x, keep); p.el.pause(); p.roll = false; p.ready = x.c.id; p.at = x.c.in; seekEl(p, x.c.in); return p; }
 function follow(p, x, now) { // видео догоняет часы: чуть быстрее или медленнее, без перемотки
   const el = p.el; if (el.seeking || p.want != null || el.readyState < 2 || el.ended) return;
   if (el.paused) el.play().catch(() => {});
@@ -133,35 +119,37 @@ function follow(p, x, now) { // видео догоняет часы: чуть �
   p.chase = Math.abs(err) > (p.chase ? .015 : .05);
   const rate = x.c.speed * (p.chase ? 1 + clamp(err, -.08, .08) : 1); if (Math.abs(el.playbackRate - rate) > .004) el.playbackRate = rate;
 }
+function roll() { rolling = true; if (!busyN) busy(null); base = ctx.currentTime + .08 - t; sound.begin(base); clock = performance.now(); }
 function play() {
   if (!P.clips.length || playing || busyExport) return;
   if (t >= total(P) - .05) t = 0;
-  playing = true; still = null; active = null; rolling = false; began = clock = performance.now();
+  playing = true; still = null; active = null; audioOn(); hush(); sound = new Stream(ctx, sounds(P, media), total(P), t); rolling = false; began = clock = performance.now();
   for (const p of pool) { p.ready = null; p.roll = false; }
   { const L = layout(P), i = L.findIndex((q) => q.c.id === at(P, t).c.id), v = (q) => q && media.get(q.c.media).kind === 'video', cur = v(L[i]) ? playerFor(L[i]) : null; if (cur) seekEl(cur, srcTime(L[i], t)); if (v(L[i + 1])) prep(L[i + 1], cur); }
-  audioOn(); // оба плеера уже заряжены, поэтому телефон разрешит звук сразу обоим
   playIcon(); raf = requestAnimationFrame(tick);
 }
-function pause() { if (!playing) return; playing = false; cancelAnimationFrame(raf); for (const p of pool) { p.el.pause(); p.roll = false; p.ready = null; } syncSongs(false); playIcon(); scrollToT(); draw(); }
+function pause() { if (!playing) return; playing = false; cancelAnimationFrame(raf); for (const p of pool) { p.el.pause(); p.roll = false; p.ready = null; } hush(); if (!busyN) busy(null); playIcon(); scrollToT(); draw(); }
 function playIcon() { $('play').firstElementChild.firstElementChild.setAttribute('href', playing ? '#i-pause' : '#i-play'); $('play').setAttribute('aria-label', playing ? 'Пауза' : 'Играть'); }
 $('play').onclick = () => playing ? pause() : play();
 function tick(now) {
   if (!playing) return;
   const dt = clamp((now - clock) / 1000, 0, 1); clock = now;
-  const T = total(P); if (rolling) t += dt;
+  const T = total(P);
+  if (rolling) { t += dt; if (ctx.state === 'running') { const err = ctx.currentTime - base - (ctx.outputLatency || 0) - t; if (Math.abs(err) > .25) t = Math.max(0, t + err); else t += err * .1; } }
+  else if (now - began > 700 && !sound.ready) busy('Готовлю звук');
   if (t >= T - .001) { t = T; pause(); return; }
   const x = at(P, t), isImg = media.get(x.c.media).kind === 'image';
-  if (isImg) { if (active) { active.el.pause(); active = null; } rolling = true; }
+  if (isImg) { if (active) { active.el.pause(); active = null; } if (!rolling && sound.ready) roll(); }
   else {
     if (!active || active.clip !== x.c.id) {
       const old = active, p = playerFor(x); if (old && old !== p) old.el.pause();
       active = p; p.chase = false; if (p.el.playbackRate !== x.c.speed) p.el.playbackRate = x.c.speed;
       if (!p.roll) seekEl(p, srcTime(x, t)); p.roll = false; p.ready = null; if (p.el.paused) p.el.play().catch(() => {});
     }
-    const p = active, el = p.el; p.gain.gain.value = x.c.vol * clipFade(x, t);
+    const p = active, el = p.el;
     if (!rolling) { // самый старт: ждём, пока картинка тронется
-      if (!el.seeking && p.want == null && !el.paused && el.readyState >= 3 && el.currentTime > srcTime(x, t) + .001) { rolling = true; t = clamp(x.start + (el.currentTime - x.c.in) / x.c.speed, x.start, x.end - .001); }
-      else if (now - began > 1500) rolling = true;
+      const ok = !el.seeking && p.want == null && el.readyState >= 3;
+      if (!sound.ready) { if (ok && !el.paused && el.currentTime > srcTime(x, t) + .1) { el.pause(); seekEl(p, srcTime(x, t)); } } else if (ok || now - began > 1500) { if (ok && el.paused) el.play().catch(() => {}); roll(); }
     } else follow(p, x, now);
   }
   const L = layout(P), i = L.findIndex((q) => q.c.id === x.c.id), nx = L[i + 1], left = x.end - t;
@@ -169,9 +157,9 @@ function tick(now) {
     let p = pool.find((q) => q !== active && q.ready === nx.c.id);
     if (!p && (t - x.start > .4 || left < 2)) p = prep(nx, active);
     // Будим следующий кусок заранее, почти стоя на месте, чтобы на стыке он уже шёл.
-    if (p && left < .45 && !p.roll && !p.el.seeking && p.want == null && p.el.readyState >= 2) { p.roll = true; p.gain.gain.value = 0; p.el.playbackRate = .1; p.el.play().catch(() => {}); }
+    if (p && left < .45 && !p.roll && !p.el.seeking && p.want == null && p.el.readyState >= 2) { p.roll = true; p.el.playbackRate = .1; p.el.play().catch(() => {}); }
   }
-  syncSongs(rolling); draw(); scrollToT(); raf = requestAnimationFrame(tick);
+  draw(); scrollToT(); raf = requestAnimationFrame(tick);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -288,6 +276,7 @@ async function addVisual(files) {
   if (start) { pps = clamp((tl.clientWidth || innerWidth) * .8 / total(P), 4, 80); t = 0; } else t = layout(P)[pos].start;
   sel = null; panel = null; commit();
   const v = made.find((m) => m.kind === 'video'); if (v) toast(`${v.w}×${v.h}, ${Math.round(v.fps)} кадров/с`);
+  if (needWarm()) for (const m of made) if (m.audio) m.warm = warm(m.file, true).catch((e) => console.warn(e)); // старый Safari: звук готовим заранее
   for (const m of made) await makeThumbs(m, drawTimeline, async () => { while (playing || busyExport) await new Promise((r) => setTimeout(r, 300)); }).catch((e) => console.warn(e));
 }
 async function addSongs(files) {
@@ -393,14 +382,14 @@ function drawPanel() {
   } else if (panel === 'music') {
     title = 'Музыка'; body = [h('button', { class: 'wide main', onclick: () => $('fa').click() }, 'Добавить песню с устройства'), h('button', { class: 'wide', onclick: () => $('fav').click() }, 'Взять звук из видео'),
       P.songs.length ? h('button', { class: 'wide', onclick: () => { P.hand = false; spread(P, media); commit(); toast('Готово: песни идут подряд на весь ролик.'); } }, 'Разложить песни по ролику') : null,
-      P.clips.some((c) => media.get(c.media).audio) ? slider('Звук видео', P.clips.find((c) => media.get(c.media).audio).vol, 0, 2, .01, pct, (v) => { for (const c of P.clips) c.vol = v; }, 1) : null];
+      P.clips.some((c) => media.get(c.media).audio) ? slider('Звук видео', P.clips.find((c) => media.get(c.media).audio).vol, 0, 2, .01, pct, (v) => { for (const c of P.clips) c.vol = v; resound(); }, 1) : null];
   } else if (panel === 'format') {
     title = 'Формат кадра'; body = [chips([['orig', 'Как снято'], ['9:16', '9:16 TikTok, Reels'], ['16:9', '16:9 YouTube'], ['1:1', '1:1'], ['4:5', '4:5'], ['21:9', '21:9 кино']], P.aspect, (v) => { P.aspect = v; commit(); }), h('p', { class: 'cap' }, 'Если картинка не заполняет кадр'), chips([['blur', 'Размытый фон'], ['fill', 'Увеличить'], ['fit', 'Чёрные поля']], P.fit, (v) => { P.fit = v; commit(); })];
   } else if (x && panel === 'speed') { title = 'Скорость'; const set = (v) => { const L = layout(P).find((q) => q.c.id === x.id), k = clamp((t - L.start) / (L.end - L.start), 0, 1); x.speed = v; const n = layout(P).find((q) => q.c.id === x.id); if (t >= L.start && t <= L.end) t = n.start + k * (n.end - n.start); auto(); commit(); }; body = [chips([[.25, '×0,25'], [.5, '×0,5'], [.75, '×0,75'], [1, 'Обычная'], [1.25, '×1,25'], [1.5, '×1,5'], [2, '×2'], [3, '×3'], [4, '×4']], x.speed, set), h('p', { class: 'cap' }, 'Высота звука меняется вместе со скоростью.')]; }
-  else if (x && panel === 'vol') { title = 'Звук видео'; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; }, 1), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) c.vol = x.vol; commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null]; }
+  else if (x && panel === 'vol') { title = 'Звук видео'; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; resound(); }, 1), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) c.vol = x.vol; commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null]; }
   else if (x && panel === 'fade') { title = 'Плавность'; const mx = Math.min(3, clipLen(x) / 2); body = [slider('Появление', Math.min(x.fin, mx), 0, mx, .05, sec, (v) => { x.fin = v; }), slider('Затухание', Math.min(x.fout, mx), 0, mx, .05, sec, (v) => { x.fout = v; }), P.clips.length > 1 ? h('button', { class: 'wide', onclick: () => { for (const c of P.clips) { c.fin = Math.min(x.fin, clipLen(c) / 2); c.fout = Math.min(x.fout, clipLen(c) / 2); } commit(); toast('Применил ко всем кускам.'); } }, 'Применить ко всем кускам') : null]; }
   else if (x && panel === 'turn') { title = 'Кадр'; body = [slider('Увеличить', x.zoom, 1, 4, .01, pct, (v) => { x.zoom = v; hold(x); }, 1), h('p', { class: 'cap' }, 'Увеличенную картинку двигай пальцем прямо в кадре.'), h('div', { class: 'chips' }, h('button', { onclick: () => { x.rot = (x.rot + 90) % 360; commit(); } }, 'Повернуть на 90°'), h('button', { 'aria-pressed': x.flip + '', onclick: () => { x.flip = !x.flip; commit(); } }, 'Зеркально'))]; }
-  else if (x && panel === 'song') { const mx = Math.min(10, songLen(x) / 2); title = media.get(x.media).name; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; }, 1), slider('Нарастание', Math.min(x.fin, mx), 0, mx, .1, sec, (v) => { x.fin = v; P.hand = true; }), slider('Затухание', Math.min(x.fout, mx), 0, mx, .1, sec, (v) => { x.fout = v; P.hand = true; }), P.clips.some((c) => media.get(c.media).audio) ? slider('Звук видео', P.clips.find((c) => media.get(c.media).audio).vol, 0, 2, .01, pct, (v) => { for (const c of P.clips) c.vol = v; }, 1) : null, h('button', { class: 'wide', onclick: () => $('fa').click() }, 'Добавить ещё песню')]; }
+  else if (x && panel === 'song') { const mx = Math.min(10, songLen(x) / 2); title = media.get(x.media).name; body = [slider('Громкость', x.vol, 0, 2, .01, pct, (v) => { x.vol = v; resound(); }, 1), slider('Нарастание', Math.min(x.fin, mx), 0, mx, .1, sec, (v) => { x.fin = v; P.hand = true; }), slider('Затухание', Math.min(x.fout, mx), 0, mx, .1, sec, (v) => { x.fout = v; P.hand = true; }), P.clips.some((c) => media.get(c.media).audio) ? slider('Звук видео', P.clips.find((c) => media.get(c.media).audio).vol, 0, 2, .01, pct, (v) => { for (const c of P.clips) c.vol = v; resound(); }, 1) : null, h('button', { class: 'wide', onclick: () => $('fa').click() }, 'Добавить ещё песню')]; }
   else if (x && panel === 'text') {
     title = 'Текст'; const a = h('textarea', { 'aria-label': 'Надпись', maxlength: 300 }); a.value = x.text; a.oninput = () => { x.text = a.value; draw(); }; a.onchange = commit;
     body = [a, chips([['shadow', 'С тенью'], ['outline', 'С обводкой'], ['plate', 'На плашке'], ['plain', 'Простой']], x.style, (v) => { x.style = v; commit(); }),
