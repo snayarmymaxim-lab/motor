@@ -13,9 +13,9 @@ export function outFps(P, media) {
 }
 
 // Что получится на выходе. Если браузер не тянет такой размер, честно предлагает ближайший.
-export async function plan(P, media, { quality = 'orig', codec = 'auto' } = {}) {
+export async function plan(P, media, { quality = 'orig', codec = 'auto', mbps = 0 } = {}) {
   const fps = outFps(P, media), want = frame(P, media, quality);
-  if (canCopy(P, media, quality) && (codec === 'auto' || codec === media.get(P.clips[0].media).codec)) {
+  if (!mbps && canCopy(P, media, quality) && (codec === 'auto' || codec === media.get(P.clips[0].media).codec)) {
     const m = media.get(P.clips[0].media); return { copy: true, w: m.w, h: m.h, fps: m.fps, bitrate: m.bitrate, codec: m.codec, list: [] };
   }
   if (typeof VideoEncoder === 'undefined') throw new Error('Этот браузер не умеет собирать видео. Нужен Safari с iOS 16.4 или новее, свежий Chrome или Edge.');
@@ -26,7 +26,7 @@ export async function plan(P, media, { quality = 'orig', codec = 'auto' } = {}) 
     if (k > 1 || (k === 1 && list.length)) continue;
     const w = Math.round(want.w * k / 2) * 2, h = Math.round(want.h * k / 2) * 2;
     for (const cd of order) {
-      const full = bitrate(P, media, w, h, fps, cd);
+      const full = mbps ? mbps * 1e6 : bitrate(P, media, w, h, fps, cd);
       for (const b of [full, full * .6, full * .35]) {
         const opts = { width: w, height: h, bitrate: Math.round(b), frameRate: Math.round(fps), latencyMode: 'quality', bitrateMode: 'variable' };
         if (await canEncodeVideo(cd, opts).catch(() => false)) { list.push({ w, h, fps, bitrate: Math.round(b), codec: cd }); break; }

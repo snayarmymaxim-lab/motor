@@ -375,7 +375,7 @@ addEventListener('keydown', (e) => {
 let toastT = 0; function toast(s, ms = 3200) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, ms); }
 
 // ---------- готовый файл ----------
-const opt = { quality: 'orig', codec: 'auto' }; let job = null, last = null, planN = 0;
+const opt = { quality: 'orig', codec: 'auto', mbps: 0 }; let job = null, last = null, planN = 0;
 const NAMES = { avc: 'H.264', hevc: 'H.265', av1: 'AV1', vp9: 'VP9' };
 const body = (...k) => $('outb').replaceChildren(...k.filter(Boolean));
 $('save').onclick = () => { pause(); $('out').showModal(); setup(); };
@@ -394,6 +394,8 @@ async function setup(err) {
     pl && !pl.copy && hdr && h('p', { class: 'n' }, 'Исходник снят в HDR. После правок цвета станут обычными (SDR).'),
     bad && h('p', { class: 'bad' }, bad.message || String(bad)),
     h('div', {}, h('p', { class: 'cap' }, 'Размер кадра'), chips(Q, opt.quality, (v) => { opt.quality = v; setup(); })),
+    h('div', {}, h('p', { class: 'cap' }, 'Битрейт, Мбит/с'), chips([[0, 'Максимум'], [100, '100'], [50, '50'], [25, '25'], [10, '10']], opt.mbps, (v) => { opt.mbps = v; setup(); })),
+    pl && opt.mbps > 0 && opt.mbps <= 25 && Math.min(pl.w, pl.h) >= 2000 && h('p', { class: 'n' }, 'Для 4K это мало: файл будет лёгким, но в движении картинка может рассыпаться на квадратики.'),
     h('div', {}, h('p', { class: 'cap' }, 'Кодек'), chips([['auto', 'Сам выберет'], ['avc', 'H.264, откроется везде'], ['hevc', 'H.265, чётче']], opt.codec, (v) => { opt.codec = v; setup(); })),
     iOS && low && h('details', {}, h('summary', {}, 'Снимал в 4K, а здесь меньше?'), h('p', { class: 'n' }, 'iPhone может сжать видео, когда отдаёт его из «Фото». Сохрани ролик в «Файлы» и выбери его оттуда.')),
     pl && h('button', { class: 'main big', onclick: () => go(pl) }, bad ? 'Попробовать ещё раз' : 'Собрать и скачать'), h('button', { class: 'link', onclick: () => $('out').close() }, 'Назад к монтажу'));
