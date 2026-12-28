@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Бизнес-план</title>
+<meta name="description" content="Расчёт бизнеса: чертёж по этажам с проверкой проходов, оборудование, аренда, электричество, себестоимость, доход и окупаемость. Работает без интернета.">
+<meta name="theme-color" content="#1b3a8f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14224d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Бизнес-план">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#121829;--soft:#5a6379;--head:#1b3a8f;--headink:#fff;--line:#d5daE6;--fill:#f3f5fa;--acc:#1f4fd1;--accink:#fff;--bar:#257de0;--err:#c8231c;--errbg:#fde7e4;--warn:#8a5600;--warnbg:#ffefcc;--ok:#1b7040;--walk2:#cdebd5;--walk1:#ffe3a1;--walk0:#f9c3bc;--it:#dfe6f7;--it2:#b4c3e8;--it3:#7f93c6;--itl:#33457c;--wall:#39415a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1424;--ink:#eef1fb;--soft:#a4aec8;--head:#14224d;--headink:#eef2ff;--line:#303a57;--fill:#182038;--acc:#8fb0ff;--accink:#0c1430;--bar:#338ced;--err:#ff8579;--errbg:#48201f;--warn:#ffc862;--warnbg:#443312;--ok:#7dd69c;--walk2:#1f4a33;--walk1:#5c4612;--walk0:#6b2a26;--it:#3a4a7c;--it2:#5166a6;--it3:#7c92d4;--itl:#c3d0f7;--wall:#aeb7d2}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}button:disabled{opacity:.45}
+input:not([type=checkbox],[type=range]),select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:var(--acc)}input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}.main{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}.del{color:var(--err)}
+h1{font-size:20px;margin:0}h2{font-size:22px;line-height:1.2;margin:30px 0 8px}h3{font-size:17px;margin:20px 0 6px}.note{color:var(--soft);margin:0 0 12px;max-width:70ch}small{font-size:13px;color:var(--soft)}
+header{background:var(--head);color:var(--headink);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+.bar{display:flex;gap:8px;align-items:center}.bar h1{flex:1}.bar select{flex:0 1 320px}.bar select,.bar button,#menu summary{background:transparent;border:1px solid #ffffff66}.bar option{background:var(--bg);color:var(--ink)}
+#menu{position:relative}#menu summary{list-style:none;min-height:44px;padding:9px 14px;border-radius:8px;cursor:pointer}#menu summary::-webkit-details-marker{display:none}
+#menu>div{position:absolute;right:0;top:50px;z-index:20;width:290px;max-width:calc(100vw - 32px);max-height:75vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;box-shadow:0 10px 30px #0005}#menu>div button{text-align:left;border-color:var(--line)}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 20px;margin-top:10px}.kpi span{display:block;font-size:13px;opacity:.85}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}nav button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:12px 14px}nav button[aria-current=page]{border-color:var(--acc);font-weight:700}
+#badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;font-size:13px;line-height:20px;background:var(--err);color:var(--bg)}
+main{max-width:1240px;margin:0 auto;padding:4px 24px 60px}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:24px;align-items:start}.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;align-items:start}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.push{margin-left:auto}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.wide{grid-column:1/-1}.f{display:grid;gap:4px;align-content:start}.f>span:first-child{font-size:14px}
+.num{position:relative;display:block}.num input{padding-right:58px;font-variant-numeric:tabular-nums}.num i{position:absolute;right:10px;top:12px;font-style:normal;font-size:14px;line-height:20px;color:var(--soft);pointer-events:none}.check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.card{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--bg)}.card>summary{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;min-height:48px;cursor:pointer;list-style:none;align-items:center}.card>summary::-webkit-details-marker{display:none}.card>summary b{font-weight:600;overflow-wrap:anywhere}.card>summary span{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums;flex:none;max-width:48%}.card[open]>summary{border-bottom:1px solid var(--line)}.card>div{padding:12px 14px 14px;background:var(--fill);border-radius:0 0 10px 10px}
+.add{border-style:dashed;width:100%;margin:4px 0}
+.plan{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:78vh;background:var(--bg)}.plan svg{display:block;user-select:none;-webkit-user-select:none}.plan [data-i]{cursor:grab}.plan .sel,.plan .sel *{touch-action:none}#iso{touch-action:pan-y;cursor:grab}
+.plan text{font-family:inherit;text-anchor:middle;dominant-baseline:central;fill:var(--ink);pointer-events:none}.plan .halo{paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--soft);margin:8px 0}.key i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:6px;border:1px solid var(--line)}
+.state{padding:12px 14px;border-radius:10px;margin:10px 0;font-weight:600}.state.err{background:var(--errbg)}.state.warn{background:var(--warnbg)}.state.ok{background:var(--walk2)}
+.iss{border-left:0;padding:10px 0;border-bottom:1px solid var(--line)}.iss p{margin:0 0 6px}.iss p b{margin-right:6px}.iss.err p b{color:var(--err)}.iss.warn p b{color:var(--warn)}.iss button{font-size:14px;padding:6px 10px;margin:0 6px 4px 0}
+.li{display:flex;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px;align-items:center;background:none}.li b{font-weight:500;flex:1;overflow-wrap:anywhere}.li em{font-style:normal;font-size:13px;color:var(--soft)}.li i{font-style:normal;color:var(--soft);min-width:22px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{font-weight:400;color:var(--soft);font-size:14px}.sum td{font-weight:700;border-bottom:2px solid var(--ink)}.neg{color:var(--err)}.pos{color:var(--ok)}
+.hb{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin:8px 0}.hb div{height:16px}.hb div i{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}.hb b{font-variant-numeric:tabular-nums;font-weight:600}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.big>div{padding:14px 16px;border-radius:10px;background:var(--fill)}.big b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.big .lead{background:var(--head);color:var(--headink)}.big .lead small{color:inherit}
+.scroll{overflow-x:auto}.chart{position:relative}.chart svg{display:block;width:100%}.chart text{font-size:12px;fill:var(--soft)}.tip{position:absolute;top:0;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
+.ex{background:var(--warnbg);padding:12px 14px;border-radius:10px;margin:12px 0;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}.ex p{margin:0;flex:1 1 260px}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,100vw - 20px);max-height:88vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog>div{padding:16px 18px 20px}dialog .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}dialog .h h2{margin:0}.cat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cat button{text-align:left;line-height:1.25}.cat small{display:block}.ask{border:2px solid var(--acc);border-radius:10px;padding:10px 12px}.ask p{margin:0 0 8px;font-weight:600}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:30;width:max-content;max-width:90vw;pointer-events:none}#print{display:none}
+@media(max-width:900px){.two,.half{grid-template-columns:minmax(0,1fr)}main{padding:0 16px 24px}body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}.bar h1{display:none}.bar select{flex:1}
+nav{position:fixed;top:auto;bottom:0;left:0;right:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0}nav button{border:0;border-top:3px solid transparent;padding:10px 0;min-height:56px;font-size:14px;position:relative}#badge{position:absolute;top:2px;right:6px;margin:0}
+.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:18px}.big{grid-template-columns:minmax(0,1fr)}.big>div{padding:10px 14px}.hb{grid-template-columns:minmax(0,1fr) auto}.hb div{grid-column:1/-1;grid-row:2;height:12px}.plan{max-height:66vh}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--soft:#444;--line:#bbb;--fill:#f3f5fa;--head:#1b3a8f;--headink:#fff;--bar:#257de0;--walk2:#cdebd5;--walk1:#ffe3a1;--walk0:#f9c3bc;--it:#dfe6f7;--it2:#b4c3e8;--it3:#7f93c6;--itl:#33457c;--wall:#39415a;--err:#c8231c;--warn:#8a5600;--ok:#1b7040}header,main,nav,#toast,dialog{display:none!important}#print{display:block;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{padding:0}.plan{max-height:none;overflow:visible;border:0}.plan svg,table,.hb{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<header>
+<div class="bar"><h1>Бизнес-план</h1><select id="proj" aria-label="Проект"></select><button type="button" id="undo" data-act="undo" aria-label="Отменить последнее действие" title="Отменить">↶</button>
+<details id="menu"><summary>Меню</summary><div>
+<button type="button" data-act="new">Новый проект</button><button type="button" data-act="dup">Копия проекта</button><button type="button" data-act="rename">Название и валюта</button><button type="button" data-act="example">Открыть пример</button>
+<button type="button" data-act="save">Сохранить в файл</button><button type="button" data-act="open">Открыть из файла</button><button type="button" data-act="print">Печать или PDF</button><button type="button" data-act="copy">Скопировать итоги текстом</button><button type="button" data-act="ics">Напоминания об оплатах в календарь</button><button type="button" class="del" data-act="drop">Удалить проект</button></div></details></div>
+<div class="kpi" id="kpi"></div>
+</header>
+<nav aria-label="Разделы"><button type="button" data-tab="plan">Чертёж<span id="badge" hidden></span></button><button type="button" data-tab="cost">Расходы</button><button type="button" data-tab="energy">Энергия</button><button type="button" data-tab="income">Доход</button><button type="button" data-tab="sum">Итоги</button></nav>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div><div id="print"></div><input type="file" id="file" accept=".json,application/json" hidden>
+<script id="calc">
+// ---------- Расчёт. Здесь нет ничего про экран, поэтому это проверяет test.js ----------
+const num = (v) => { const x = parseFloat(String(v ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return isFinite(x) ? Math.max(0, x) : 0; };
+const PER = { day: 365, week: 365 / 7, month: 12, quarter: 4, half: 2, year: 1, year2: 1 / 2, year3: 1 / 3, year5: 1 / 5 }; // сколько раз в год
+const yearly = (sum, per) => num(sum) * (PER[per] ?? 12);
+let uid = Date.now();
+const id = () => (uid++).toString(36);
+
+// Справочник: название, ширина, глубина, высота (см), место спереди, место по бокам, кВт, часов в день, мест для людей, рисунок
+const CAT = [
+  ['Зал', [
+    ['run', 'Беговая дорожка', 90, 200, 145, 100, 25, 2.2, 6, 1, 'run'], ['bike', 'Велотренажёр', 60, 120, 135, 40, 25, 0, 0, 1, 'bike'], ['ellips', 'Эллипсоид', 70, 180, 165, 60, 25, 0, 0, 1, 'bike'], ['row', 'Гребной тренажёр', 60, 240, 100, 40, 25, 0, 0, 1, 'bench'],
+    ['bench', 'Скамья для жима', 160, 180, 130, 70, 40, 0, 0, 1, 'press'], ['rack', 'Силовая рама', 150, 150, 230, 120, 50, 0, 0, 1, 'rack'], ['smith', 'Машина Смита', 220, 140, 230, 100, 30, 0, 0, 1, 'rack'], ['cross', 'Кроссовер', 400, 110, 235, 150, 0, 0, 0, 2, 'cross'],
+    ['legp', 'Жим ногами', 160, 220, 150, 60, 40, 0, 0, 1, 'press'], ['block', 'Блочный тренажёр', 120, 160, 220, 60, 30, 0, 0, 1, 'block'], ['dumb', 'Стойка с гантелями', 240, 70, 110, 120, 0, 0, 0, 2, 'shelf'], ['adj', 'Скамья регулируемая', 65, 140, 50, 50, 40, 0, 0, 1, 'bench'], ['mat', 'Коврик для растяжки', 80, 190, 2, 0, 0, 0, 0, 1, 'mat'], ['bag', 'Боксёрский мешок', 45, 45, 180, 120, 100, 0, 0, 1, 'round']]],
+  ['Кухня и кафе', [
+    ['counter', 'Барная стойка', 250, 70, 110, 100, 0, 0, 0, 0, 'counter'], ['coffee', 'Кофемашина', 75, 55, 55, 70, 0, 3.5, 5, 0, 'box'], ['fridge', 'Холодильник', 70, 75, 200, 90, 0, 0.35, 24, 0, 'fridge'], ['showc', 'Холодильная витрина', 130, 80, 130, 90, 0, 0.6, 24, 0, 'fridge'], ['oven', 'Печь', 90, 90, 160, 100, 0, 9, 5, 0, 'oven'], ['stove', 'Плита', 80, 70, 85, 100, 0, 10, 5, 0, 'oven'], ['hood', 'Вытяжка (вверху)', 120, 90, 50, 0, 0, 0.5, 8, 0, 'box', 205], ['dish', 'Посудомоечная машина', 60, 65, 145, 80, 0, 6.5, 3, 0, 'fridge'], ['prep', 'Рабочий стол', 120, 60, 85, 90, 0, 0, 0, 0, 'table'], ['tab2', 'Стол на двоих', 70, 70, 75, 0, 0, 0, 0, 0, 'table'], ['tab4', 'Стол на четверых', 120, 80, 75, 0, 0, 0, 0, 0, 'table'], ['chair', 'Стул', 45, 45, 90, 0, 0, 0, 0, 1, 'chair']]],
+  ['Магазин, салон, офис', [
+    ['desk', 'Рабочий стол офисный', 140, 70, 75, 90, 0, 0.3, 8, 1, 'table'], ['cash', 'Стойка администратора', 180, 70, 110, 90, 0, 0.3, 12, 0, 'counter'], ['shelf', 'Стеллаж', 100, 45, 200, 80, 0, 0, 0, 0, 'shelf'], ['showw', 'Витрина', 100, 50, 190, 80, 0, 0.1, 12, 0, 'shelf'], ['barber', 'Кресло мастера', 70, 100, 110, 60, 60, 0, 0, 1, 'chair'], ['mirror', 'Зеркало с тумбой', 100, 40, 190, 80, 0, 0, 0, 0, 'box'], ['couch', 'Кушетка', 70, 190, 75, 60, 60, 0, 0, 1, 'bench'], ['sofa', 'Диван', 200, 90, 80, 60, 0, 0, 0, 3, 'sofa'], ['wash', 'Стиральная машина', 60, 60, 85, 80, 0, 2, 3, 0, 'oven']]],
+  ['Мастерская', [
+    ['bench2', 'Верстак', 200, 80, 90, 100, 0, 0, 0, 1, 'table'], ['cnc', 'Станок', 200, 150, 180, 120, 60, 5.5, 6, 1, 'oven'], ['saw', 'Циркулярная пила', 100, 100, 90, 150, 80, 2.2, 3, 1, 'table'], ['comp', 'Компрессор', 110, 50, 90, 40, 30, 2.2, 4, 0, 'box'], ['pal', 'Поддон с товаром', 120, 80, 140, 100, 0, 0, 0, 0, 'box'], ['stor', 'Складской стеллаж', 270, 100, 250, 120, 0, 0, 0, 0, 'shelf'], ['press', '3D-принтер', 60, 60, 60, 60, 0, 0.35, 12, 0, 'oven']]],
+  ['Раздевалка и санузел', [
+    ['lock', 'Шкафчики', 120, 50, 180, 80, 0, 0, 0, 0, 'shelf'], ['lbench', 'Лавка', 120, 35, 45, 40, 0, 0, 0, 2, 'bench'], ['wc', 'Унитаз', 40, 65, 80, 60, 20, 0, 0, 0, 'wc'], ['sink', 'Умывальник', 60, 45, 85, 60, 0, 0, 0, 0, 'sink'], ['shower', 'Душевая кабина', 90, 90, 210, 60, 0, 0, 0, 0, 'box'], ['boiler', 'Бойлер', 50, 50, 120, 50, 0, 2, 6, 0, 'round'], ['ac', 'Кондиционер (вверху)', 90, 25, 30, 0, 0, 1.2, 8, 0, 'box', 210]]],
+  ['Строительное', [
+    ['wall', 'Перегородка', 300, 12, 0, 0, 0, 0, 0, 0, 'wall'], ['col', 'Колонна', 40, 40, 0, 0, 0, 0, 0, 0, 'wall'], ['void', 'Вырез: здесь помещения нет', 200, 200, 0, 0, 0, 0, 0, 0, 'wall'], ['stairs', 'Лестница', 100, 350, 0, 0, 0, 0, 0, 0, 'stairs']]],
+];
+const TYPES = { box: { type: 'box', name: 'Свой предмет', w: 100, d: 60, h: 100, front: 60, side: 0, kw: 0, hrs: 0, places: 0, art: 'box', z: 0 } };
+for (const [g, L] of CAT) for (const [type, name, w, d, h, front, side, kw, hrs, places, art, z = 0] of L) TYPES[type] = { type, name, w, d, h, front, side, kw, hrs, places, art, z, group: g };
+const isBuild = (t) => t === 'wall' || t === 'col' || t === 'void';
+
+const newSvc = () => ({ sum: '', per: 'year', date: '', done: 0 });
+const newItem = (type = 'box', o = {}) => { const t = TYPES[type] || TYPES.box, s = (v) => (v ? String(v).replace('.', ',') : ''); return { id: id(), type: t.type, name: t.name, w: s(t.w), d: s(t.d), h: s(t.h), z: s(t.z), x: 0, y: 0, rot: 0, front: s(t.front), side: s(t.side), gate: '', gateAt: '', plan: true, qty: '1', price: '', ship: '', life: '7', el: isBuild(t.type) || type === 'stairs' ? 'no' : '', kw: s(t.kw), hrs: s(t.hrs), load: '100', always: t.hrs === 24, places: s(t.places), svc: newSvc(), ...o }; };
+const newOpen = (o = {}) => ({ id: id(), kind: 'in', wall: '3', at: '100', w: '100', ...o });
+const newFloor = (o = {}) => ({ id: id(), name: 'Этаж 1', W: '10', D: '8', H: '3', items: [], opens: [newOpen({ at: '450' })], ...o });
+const newPlace = (o = {}) => ({ id: id(), name: 'Помещение', kind: 'build', mode: 'rent', sum: '', unit: 'all', area: '', per: 'month', deposit: '', life: '30', date: '', done: 0, ...o });
+const newStaff = (o = {}) => ({ id: id(), name: 'Администратор', qty: '1', sum: '', per: 'month', tax: '', ...o });
+const newPay = (o = {}) => ({ id: id(), name: 'Новый платёж', sum: '', per: 'month', date: '', done: 0, ...o });
+const newOnce = (o = {}) => ({ id: id(), name: 'Ремонт', sum: '', ...o });
+const newSource = (o = {}) => ({ id: id(), type: 'sun', name: 'Солнечные панели', kw: '', qty: '1', sun: '3,5', eff: '80', cf: '20', hrs: '4', kwh: '', fuel: '', price: '', life: '20', svc: newSvc(), ...o });
+const newService = (o = {}) => ({ id: id(), kind: 'visit', name: 'Разовое посещение', count: '', price: '', months: '1', vpw: '3', cost: '', prod: '', ...o });
+const newIngr = (o = {}) => ({ id: id(), name: '', qty: '', unit: 'г', pack: '', price: '', ...o });
+const newProduct = (o = {}) => ({ id: id(), name: 'Новый продукт', out: '1', unit: 'шт', ingr: [newIngr()], loss: '', mins: '', rate: '', kwh: '', other: '', share: '', plan: '', markup: '50', price: '', ...o });
+const defaults = () => ({ v: 1, name: 'Мой проект', cur: '₴', example: false, one: '70', two: '120', need: '1', busy: false, days: '7', hours: '12', visitH: '1,5', peak: '2', tariff: '', feed: '', taxRev: '', taxProfit: '', fee: '', flow: '100', reserve: '', loan: { sum: '', rate: '', months: '', date: '', done: 0 }, floors: [newFloor()], places: [newPlace()], staff: [], pays: [], once: [], sources: [], services: [newService()], products: [] });
+
+// ---------- Геометрия, всё в сантиметрах ----------
+const HEAD = 200; // что висит выше, человеку не мешает
+const LOW = 5;    // коврик не мешает ходить
+const size = (it) => (it.rot % 180 ? { w: num(it.d), h: num(it.w) } : { w: num(it.w), h: num(it.d) });
+const foot = (it) => ({ x: it.x, y: it.y, ...size(it) });
+const topOf = (it, H) => (num(it.h) ? num(it.z) + num(it.h) : H);
+// точка предмета (u — вправо, v — к лицевой стороне) на плане
+const local = (it, u, v, w, d) => { const W = num(it.w), D = num(it.d), r = ((it.rot % 360) + 360) % 360; return r === 0 ? { x: it.x + u, y: it.y + v, w, h: d } : r === 90 ? { x: it.x + D - v - d, y: it.y + u, w: d, h: w } : r === 180 ? { x: it.x + W - u - w, y: it.y + D - v - d, w, h: d } : { x: it.x + v, y: it.y + W - u - w, w: d, h: w }; };
+const solids = (it) => { const W = num(it.w), D = num(it.d), g = it.type === 'wall' ? Math.min(num(it.gate), W) : 0; if (!g) return [foot(it)]; const a = Math.min(num(it.gateAt), W - g); return [[0, a], [a + g, W - a - g]].filter((p) => p[1] > 0.5).map((p) => local(it, p[0], 0, p[1], D)); };
+const frontZone = (it) => (num(it.front) ? local(it, 0, num(it.d), num(it.w), num(it.front)) : null);
+const sideZones = (it) => (num(it.side) ? [local(it, -num(it.side), 0, num(it.side), num(it.d)), local(it, num(it.w), 0, num(it.side), num(it.d))] : []);
+const hit = (a, b, e = 0.5) => { const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), w = Math.min(a.x + a.w, b.x + b.w) - x, h = Math.min(a.y + a.h, b.y + b.h) - y; return w > e && h > e ? { x, y, w, h } : null; };
+const roomOf = (fl) => ({ x: 0, y: 0, w: num(fl.W) * 100, h: num(fl.D) * 100 });
+const areaOf = (fl) => { const r = roomOf(fl); return (r.w * r.h - fl.items.filter((i) => i.type === 'void' && i.plan).reduce((s, i) => { const c = hit(foot(i), r); return s + (c ? c.w * c.h : 0); }, 0)) / 1e4; };
+const openRect = (o, r) => { const a = num(o.at), w = num(o.w); return o.wall === '1' ? { x: a, y: 0, w, h: 0 } : o.wall === '2' ? { x: r.w, y: a, w: 0, h: w } : o.wall === '4' ? { x: 0, y: a, w: 0, h: w } : { x: a, y: r.h, w, h: 0 }; };
+const dist = (px, py, r) => Math.hypot(Math.max(r.x - px, 0, px - r.x - r.w), Math.max(r.y - py, 0, py - r.y - r.h));
+
+// Куда доберётся человек. Он круг шириной W; центр не подходит к препятствиям ближе W/2.
+// В сетку добавлены линии ровно в W/2 от каждой грани, поэтому проход шириной точно в W не теряется.
+function walk(room, blocks, starts, W) {
+  const r = W / 2, E = 1e-4, step = Math.max(10, Math.sqrt(room.w * room.h / 50000));
+  const axis = (len, k, s) => { const a = new Set(); for (let v = r; v < len - r; v += step) a.add(v); a.add(r); a.add(len - r); for (const b of blocks) { a.add(b[k] - r); a.add(b[k] + b[s] + r); } return [...a].filter((v) => v >= r - E && v <= len - r + E).sort((p, q) => p - q).filter((v, i, L) => !i || v - L[i - 1] > E); };
+  if (room.w < W - E || room.h < W - E) return { xs: [], ys: [], state: new Uint8Array(0), lost: false, W };
+  const xs = axis(room.w, 'x', 'w'), ys = axis(room.h, 'y', 'h'), n = xs.length, m = ys.length, state = new Uint8Array(n * m); // 0 свободно, 1 занято, 2 дошли
+  for (const b of blocks) for (let j = 0; j < m; j++) { const y = ys[j]; if (y <= b.y - r || y >= b.y + b.h + r) continue; for (let i = 0; i < n; i++) { const x = xs[i]; if (x > b.x - r && x < b.x + b.w + r && dist(x, y, b) < r - E) state[j * n + i] = 1; } }
+  const q = [];
+  for (const s of starts) for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) if (!state[j * n + i] && dist(xs[i], ys[j], s) <= r + step * 1.5) { state[j * n + i] = 2; q.push(j * n + i); }
+  const begun = q.length > 0;
+  while (q.length) { const c = q.pop(), i = c % n, j = (c - i) / n; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= n || J >= m) continue; const k = J * n + I; if (!state[k]) { state[k] = 2; q.push(k); } } }
+  return { xs, ys, state, begun, W };
+}
+const near = (g, z, pad) => { const n = g.xs.length; for (let j = 0; j < g.ys.length; j++) for (let i = 0; i < n; i++) if (g.state[j * n + i] === 2 && dist(g.xs[i], g.ys[j], z) <= pad) return true; return false; };
+
+function layout(fl, P, first = true, light = false) {
+  const room = roomOf(fl), H = num(fl.H) * 100 || 300, one = num(P.one) || 70, two = Math.max(one, num(P.two) || 120), need = P.need === '2' ? two : one;
+  const items = fl.items.filter((i) => i.plan), out = [], cm = (v) => Math.ceil(v - 0.01) + ' см', q = (i) => `«${i.name || 'Без названия'}»`;
+  const add = (k, kind, t, boxes, its, extra) => out.push({ k, kind, t, boxes, ids: its.map((i) => i.id), ...extra });
+  const parts = items.flatMap((it) => solids(it).map((r) => ({ ...r, it, z0: num(it.z), z1: topOf(it, H) })));
+  const bad = new Set();
+  // 1. помещается ли в комнату
+  for (const it of items) {
+    const f = foot(it), L = -f.x, T = -f.y, R = f.x + f.w - room.w, B = f.y + f.h - room.h, m = Math.max(L, T, R, B);
+    if (!f.w || !f.h) { add('err', 'size', `${q(it)}: впишите ширину и глубину.`, [], [it]); bad.add(it.id); continue; }
+    const tight = (f.w > room.w + 0.5 || f.h > room.h + 0.5) && (f.h > room.w + 0.5 || f.w > room.h + 0.5);
+    if (m > 0.5 && it.type !== 'void') { bad.add(it.id); add('err', 'out', tight ? `${q(it)} больше самой комнаты. Уберите или замените на меньший.` : `${q(it)} выходит за стену на ${cm(m)}.`, [{ x: Math.min(f.x, f.x + f.w), y: f.y, w: f.w, h: f.h }], [it]); }
+    if (num(it.h) && num(it.z) + num(it.h) > H + 0.5) { bad.add(it.id); add('err', 'high', `${q(it)} не помещается по высоте: нужно ${cm(num(it.z) + num(it.h))}, а потолок ${cm(H)}. Не хватает ${cm(num(it.z) + num(it.h) - H)}.`, [f], [it]); }
+  }
+  // 2. предметы друг на друге
+  const seen = new Set();
+  parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+    if (a.it === b.it || (isBuild(a.it.type) && isBuild(b.it.type)) || a.z1 <= b.z0 || b.z1 <= a.z0) return;
+    const c = hit(a, b), key = a.it.id + b.it.id; if (!c || seen.has(key)) return; seen.add(key); bad.add(a.it.id); bad.add(b.it.id);
+    const build = isBuild(a.it.type) ? a.it : isBuild(b.it.type) ? b.it : null, mv = a.it === build ? b.it : a.it;
+    add('err', 'hit', build ? `${q(mv)} упирается в ${q(build)}: не хватает ${cm(Math.min(c.w, c.h))}.` : `${q(a.it)} и ${q(b.it)} не помещаются рядом: не хватает ${cm(Math.min(c.w, c.h))}.`, [c], build ? [mv, build] : [b.it, a.it]);
+  }));
+  const ground = parts.filter((p) => p.z0 < HEAD && p.z1 > LOW);
+  // 3. место, чтобы пользоваться
+  for (const it of items) if (!bad.has(it.id)) {
+    const cut = (z, vertical) => { let miss = 0, by = null, box = null; const o = vertical ? 'h' : 'w'; for (const p of ground) if (p.it !== it) { const c = hit(z, p); if (c) { const f = foot(it), gap = vertical ? Math.max(p.y - f.y - f.h, f.y - p.y - p.h) : Math.max(p.x - f.x - f.w, f.x - p.x - p.w), v = z[o] - Math.max(0, gap); if (v > miss) { miss = v; by = p.it; box = c; } } } const over = vertical ? Math.max(-z.y, z.y + z.h - room.h) : Math.max(-z.x, z.x + z.w - room.w); if (over > miss + 0.5) { miss = over; by = null; box = z; } return miss > 0.5 ? { miss, by, box } : null; };
+    const v = !(it.rot % 180), fz = frontZone(it), c = fz && cut(fz, v);
+    if (c) add('warn', 'zone', `${q(it)}: спереди нужно ${cm(num(it.front))}, а есть ${cm(Math.max(0, num(it.front) - c.miss))}. Мешает ${c.by ? q(c.by) : 'стена'}, не хватает ${cm(c.miss)}.`, [c.box], c.by && !isBuild(c.by.type) ? [it, c.by] : [it]);
+    for (const z of sideZones(it)) { const s = cut(z, !v); if (s) { add('warn', 'zone', `${q(it)}: сбоку нужно ${cm(num(it.side))}, а есть ${cm(Math.max(0, num(it.side) - s.miss))}. Мешает ${s.by ? q(s.by) : 'стена'}.`, [s.box], [it]); break; } }
+  }
+  // 4. пройдёт ли человек
+  const blocks = ground.map(({ x, y, w, h }) => ({ x, y, w, h })); if (P.busy) for (const it of items) { const z = frontZone(it); if (z && num(it.places)) { const c = hit(z, room); if (c) blocks.push(c); } }
+  const ins = fl.opens.filter((o) => o.kind === 'in'), stairs = items.filter((i) => i.type === 'stairs');
+  const starts = [...ins.map((o) => openRect(o, room)), ...(first && ins.length ? [] : stairs.map(foot))];
+  const g1 = walk(room, blocks, starts, one), g2 = light ? null : walk(room, blocks, starts, two), mine = need === two && g2 ? g2 : g1, lost = [];
+  const word = P.need === '2' ? 'двоим не пройти' : 'человеку не пройти';
+  if (!starts.length) add('warn', 'door', first ? 'На этаже нет входа. Добавьте его в «Двери и окна», тогда программа проверит проходы.' : 'На этаж не попасть: добавьте лестницу или вход.', [], []);
+  else {
+    if (!mine.begun) add('err', 'door', `У входа нет места: ${word}, нужно ${cm(need)}.`, starts, []);
+    else for (const it of items) if (!isBuild(it.type) && num(it.z) < HEAD && !bad.has(it.id)) {
+      const f = foot(it), z = num(it.front) ? local(it, 0, num(it.d), num(it.w), 1) : f, ok = near(mine, z, mine.W / 2 + 26);
+      if (!ok) { lost.push(it.id); const single = mine !== g1 && near(g1, z, one / 2 + 26); add(single ? 'warn' : 'err', 'lost', single ? `К ${q(it)} можно пройти только по одному: проход уже ${cm(two)}.` : `К ${q(it)} ${mine === g1 ? 'не подойти' : 'не подойти даже одному'}: по пути проход уже ${cm(one)}.`, [f], [it]); }
+    }
+    for (const o of fl.opens) if (o.kind === 'out' && mine.begun && !near(mine, openRect(o, room), mine.W / 2 + 16)) add('err', 'door', 'К запасному выходу не пройти.', [openRect(o, room)], []);
+  }
+  for (const o of fl.opens) if (o.kind !== 'win' && num(o.w) < need) add('warn', 'door', `Дверь ${cm(num(o.w))}: ${word}, нужно ${cm(need)}.`, [openRect(o, room)], []);
+  for (const it of items) if (it.type === 'wall' && num(it.gate) && num(it.gate) < need) add('warn', 'door', `${q(it)}: проём ${cm(num(it.gate))}, ${word}, нужно ${cm(need)}.`, [foot(it)], [it]);
+  // 5. узкие щели между предметами и у стен
+  const gaps = [], done = new Set(), gg = ground.filter((p) => p.it.type !== 'chair' && !bad.has(p.it.id));
+  const free = (box, vert, a, b) => { let seg = [vert ? [box.x, box.x + box.w] : [box.y, box.y + box.h]]; for (const p of ground) if (p !== a && p !== b && hit(p, box)) { const s = vert ? [p.x, p.x + p.w] : [p.y, p.y + p.h]; seg = seg.flatMap(([m, n]) => [[m, Math.min(n, s[0])], [Math.max(m, s[1]), n]].filter((t) => t[1] - t[0] > 1)); } return seg.map(([m, n]) => (vert ? { ...box, x: m, w: n - m } : { ...box, y: m, h: n - m })); };
+  const gap = (box, vert, a, b) => { const g = vert ? box.h : box.w; if (g < 30 || g >= two - 0.01) return; for (const s of free(box, vert, a, b)) { if ((vert ? s.w : s.h) < 20) continue; const k = g < one - 0.01 ? 0 : 1; gaps.push({ ...s, g, k, vert, a: a.it, b: b?.it }); } };
+  gg.forEach((a, i) => {
+    gg.slice(i + 1).forEach((b) => { if (a.it === b.it || (isBuild(a.it.type) && isBuild(b.it.type))) return; const x = Math.max(a.x, b.x), w = Math.min(a.x + a.w, b.x + b.w) - x, y = Math.max(a.y, b.y), h = Math.min(a.y + a.h, b.y + b.h) - y; if (w > 1 && h < 0) gap({ x, w, y: y + h, h: -h }, true, a, b); else if (h > 1 && w < 0) gap({ y, h, x: x + w, w: -w }, false, a, b); });
+    if (isBuild(a.it.type)) return;
+    gap({ x: a.x, w: a.w, y: 0, h: a.y }, true, a); gap({ x: a.x, w: a.w, y: a.y + a.h, h: room.h - a.y - a.h }, true, a); gap({ y: a.y, h: a.h, x: 0, w: a.x }, false, a); gap({ y: a.y, h: a.h, x: a.x + a.w, w: room.w - a.x - a.w }, false, a);
+  });
+  for (const g of gaps) if (g.k === 0 || need === two) { const key = g.a.id + (g.b?.id || '') + Math.round(g.g); if (done.has(key)) continue; done.add(key); const reach = !lost.includes(g.a.id) && !(g.b && lost.includes(g.b.id)); add(reach ? 'info' : 'warn', 'gap', `Между ${q(g.a)} и ${g.b ? q(g.b) : 'стеной'} ${cm(g.g)}: ${g.k === 0 ? 'человек не пройдёт' : 'один пройдёт, двоим тесно'}, не хватает ${cm(need - g.g)}.${reach && g.k === 0 ? ' Подойти можно с другой стороны.' : ''}`, [g], [g.a, ...(g.b && !isBuild(g.b.type) ? [g.b] : [])]); }
+  const rank = { err: 0, warn: 1, info: 2 }; out.sort((a, b) => rank[a.k] - rank[b.k]);
+  const used = ground.reduce((s, p) => { const c = !isBuild(p.it.type) && hit(p, room); return s + (c ? c.w * c.h : 0); }, 0) / 1e4;
+  return { room, issues: out, gaps, g1, g2, bad, lost, area: areaOf(fl), used, one, two, need };
+}
+
+// Ищет место предмету: без наездов, с рабочей зоной, спиной к стене и так, чтобы остались проходы
+function findSpot(fl, it, P, first) {
+  const room = roomOf(fl), H = num(fl.H) * 100 || 300, others = fl.items.filter((o) => o.plan && o.id !== it.id), need = P.need === '2' ? num(P.two) : num(P.one);
+  if (num(it.z) + num(it.h) > H + 0.5) return null;
+  const S = others.flatMap((o) => solids(o).map((r) => ({ ...r, z0: num(o.z), z1: topOf(o, H) }))), Z = others.flatMap((o) => (num(o.z) >= HEAD ? [] : [frontZone(o), ...sideZones(o)].filter(Boolean)));
+  const doors = fl.opens.filter((o) => o.kind !== 'win').map((o) => { const r = openRect(o, room), k = Math.max(need, 90); return { x: r.x - (r.w ? 0 : k), y: r.y - (r.h ? 0 : k), w: r.w || 2 * k, h: r.h || 2 * k }; });
+  const stairs = others.filter((o) => o.type === 'stairs').map((o) => { const f = foot(o); return { x: f.x - 0, y: f.y - need, w: f.w, h: f.h + 2 * need }; }), high = num(it.z) >= HEAD, z0 = num(it.z), z1 = topOf(it, H), good = [], ok = [];
+  for (const dr of [0, 90, 180, 270]) {
+    const t = { ...it, rot: (it.rot + dr) % 360, x: 0, y: 0 }, f = size(t), sd = num(it.side); if (f.w > room.w + 0.1 || f.h > room.h + 0.1) continue;
+    const axis = (len, me, k, s) => { const a = new Set([0, len - me, sd, len - me - sd]); for (let v = 0; v <= len - me; v += 20) a.add(v); for (const o of S) for (const g of [0, sd, 25, need]) { a.add(o[k] + o[s] + g); a.add(o[k] - me - g); } return [...a].filter((v) => v >= 0 && v <= len - me + 0.01).sort((p, q) => p - q); };
+    for (const y of axis(room.h, f.h, 'y', 'h')) for (const x of axis(room.w, f.w, 'x', 'w')) {
+      t.x = x; t.y = y; const b = foot(t);
+      if (S.some((o) => o.z0 < z1 && z0 < o.z1 && hit(o, b)) || (!high && (Z.some((z) => hit(z, b)) || doors.some((z) => hit(z, b)) || stairs.some((z) => hit(z, b))))) continue;
+      const own = high ? [] : [frontZone(t), ...sideZones(t)].filter(Boolean); if (own.some((z) => z.x < -0.5 || z.y < -0.5 || z.x + z.w > room.w + 0.5 || z.y + z.h > room.h + 0.5 || S.some((o) => o.z0 < HEAD && hit(o, z)))) continue;
+      const back = local(t, 0, -1, num(t.w), 1), atWall = back.x < 0 || back.y < 0 || back.x + back.w > room.w || back.y + back.h > room.h;
+      const slit = (g) => g >= 30 && g < need, walls = [x, y, room.w - x - f.w, room.h - y - f.h].filter(slit).length;
+      const nb = S.filter((o) => { const dx = Math.max(o.x - x - f.w, x - o.x - o.w), dy = Math.max(o.y - y - f.h, y - o.y - o.h); return (dx > 0 && dy < 0 && slit(dx)) || (dy > 0 && dx < 0 && slit(dy)); }).length;
+      good.push({ x, y, rot: t.rot, c: (walls + nb) * 10 + (atWall ? 0 : 4) + (dr ? 0.5 : 0) + (x + y) / 1e5 });
+    }
+  }
+  good.sort((a, b) => a.c - b.c);
+  const base = high ? 0 : layout({ ...fl, items: others }, P, first, P.need !== '2').issues.filter((i) => i.kind === 'lost' || i.k === 'err').length;
+  for (let k = 0; k < good.length; k += k < 25 ? 1 : Math.ceil(good.length / 25)) { const s = good[k]; if (high) return s; const R = layout({ ...fl, items: [...others, { ...it, x: s.x, y: s.y, rot: s.rot }] }, P, first, P.need !== '2'); if (R.issues.filter((i) => i.kind === 'lost' || i.k === 'err').length <= base) return s; }
+  return ok[0] || null;
+}
+
+// ---------- Даты ----------
+const parseDay = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); if (!m) return null; const d = new Date(+m[1], m[2] - 1, +m[3]); return isNaN(d) ? null : d; };
+const dayStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const MONTHS = { month: 1, quarter: 3, half: 6, year: 12, year2: 24, year3: 36, year5: 60 };
+// k-я оплата после первой: 31-е число в коротком месяце становится последним днём, но не сбивается дальше
+const nth = (d, per, k) => { if (per === 'day' || per === 'week') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + k * (per === 'day' ? 1 : 7)); const m = d.getMonth() + k * (MONTHS[per] || 1), last = new Date(d.getFullYear(), m + 1, 0).getDate(); return new Date(d.getFullYear(), m, Math.min(d.getDate(), last)); };
+
+const loanPay = (L) => { const s = num(L.sum), n = Math.round(num(L.months)), r = num(L.rate) / 1200; return s && n ? (r ? s * r / (1 - (1 + r) ** -n) : s / n) : 0; };
+const kwhDay = (it, dpw) => (it.el === 'yes' ? num(it.kw) * num(it.hrs) * num(it.load || '100') / 100 * (it.always ? 1 : dpw / 7) * (it.plan ? 1 : num(it.qty)) : 0);
+const pcs = (it) => (it.plan ? 1 : num(it.qty));
+const srcDay = (s) => { const k = num(s.kw) * num(s.qty || '1'); return s.type === 'sun' ? k * num(s.sun) * num(s.eff) / 100 : s.type === 'wind' || s.type === 'water' ? k * 24 * num(s.cf) / 100 : s.type === 'gen' ? k * num(s.hrs) : num(s.kwh); };
+
+function calculate(S) {
+  const dpw = Math.min(7, num(S.days)) || 7, openY = 365 * dpw / 7, flow = num(S.flow) / 100, out = { dpw, openY };
+  const all = S.floors.flatMap((f, i) => f.items.map((it) => ({ it, floor: i })));
+  out.area = S.floors.reduce((s, f) => s + areaOf(f), 0);
+  // энергия
+  out.floors = S.floors.map((f) => { const L = f.items.filter((i) => i.el === 'yes'); return { name: f.name, kw: L.reduce((s, i) => s + num(i.kw) * pcs(i), 0), day: L.reduce((s, i) => s + kwhDay(i, dpw), 0), n: L.length, ask: f.items.filter((i) => i.el === '').length }; });
+  const use = out.floors.reduce((s, f) => s + f.day, 0), free = S.sources.filter((s) => s.type !== 'gen').reduce((s, x) => s + srcDay(x), 0), took = Math.min(use, free);
+  let left = use - took, genCost = 0; const gens = S.sources.filter((s) => s.type === 'gen'); let gen = 0;
+  for (const g of gens) { const k = Math.min(left, srcDay(g)); left -= k; gen += k; genCost += k * num(g.fuel); }
+  const T = num(S.tariff), feed = (free - took) * num(S.feed);
+  out.en = { use, free, took, gen, grid: left, extra: free - took, kw: out.floors.reduce((s, f) => s + f.kw, 0), saved: took * T + feed, cost: left * T + genCost, feed };
+  // разовые вложения
+  const eq = all.reduce((s, { it }) => s + num(it.price) * pcs(it), 0), ship = all.reduce((s, { it }) => s + num(it.ship) * pcs(it), 0);
+  const placeSum = (p) => num(p.sum) * (p.unit === 'm2' ? num(p.area) || (p.kind === 'land' ? 0 : out.area) : 1); out.placeSum = placeSum;
+  const buy = S.places.filter((p) => p.mode === 'buy').reduce((s, p) => s + placeSum(p), 0), dep = S.places.filter((p) => p.mode === 'rent').reduce((s, p) => s + num(p.deposit), 0);
+  const src = S.sources.reduce((s, x) => s + num(x.price) * num(x.qty || '1'), 0), once = S.once.reduce((s, x) => s + num(x.sum), 0);
+  out.start = [['Оборудование', eq], ['Доставка и установка', ship], ['Покупка помещения и земли', buy], ['Залог за аренду', dep], ['Источники энергии', src], ['Разовые затраты', once]].filter((x) => x[1]);
+  // продукты
+  const matOf = (p) => (p.ingr.reduce((s, g) => s + (num(g.pack) ? num(g.price) / num(g.pack) * num(g.qty) : 0), 0) * (1 + num(p.loss) / 100) + num(p.other)) / (num(p.out) || 1);
+  const prod = (pid) => S.products.find((p) => p.id === pid);
+  // доход за год
+  out.services = S.services.map((s) => { const n = num(s.count) * flow, P = s.kind === 'prod' && prod(s.prod), price = s.price === '' && P ? num(P.price) : num(s.price); if (s.kind === 'sub') { const v = n * num(s.vpw) * 365 / 7; return { rev: n * price * 12 / (num(s.months) || 1), visits: v / openY, cost: v * num(s.cost), units: n }; } return { rev: n * price * openY, visits: s.kind === 'visit' ? n : 0, cost: n * openY * (num(s.cost) + (P ? matOf(P) : 0)), units: n, price }; });
+  const rev = out.services.reduce((s, x) => s + x.rev, 0), goods = out.services.reduce((s, x) => s + x.cost, 0); out.rev = rev; out.visits = out.services.reduce((s, x) => s + x.visits, 0);
+  // расходы за год
+  const rent = S.places.filter((p) => p.mode === 'rent').reduce((s, p) => s + placeSum(p) * (PER[p.per] ?? 12), 0);
+  const staff = S.staff.reduce((s, p) => s + yearly(p.sum, p.per) * num(p.qty) * (1 + num(p.tax) / 100), 0);
+  const svc = all.reduce((s, { it }) => s + yearly(it.svc.sum, it.svc.per) * pcs(it), 0) + S.sources.reduce((s, x) => s + yearly(x.svc.sum, x.svc.per), 0);
+  const pays = S.pays.reduce((s, p) => s + yearly(p.sum, p.per), 0), power = out.en.cost * 365, back = feed * 365;
+  out.loan = loanPay(S.loan); const loan = out.loan * 12;
+  const wear = all.reduce((s, { it }) => s + (num(it.life) ? (num(it.price) + num(it.ship)) * pcs(it) / num(it.life) : 0), 0) + S.sources.reduce((s, x) => s + (num(x.life) ? num(x.price) * num(x.qty || '1') / num(x.life) : 0), 0) + S.places.filter((p) => p.mode === 'buy' && p.kind !== 'land').reduce((s, p) => s + (num(p.life) ? placeSum(p) / num(p.life) : 0), 0);
+  const cut = rev * (num(S.taxRev) + num(S.fee)) / 100, base = rev + back - cut - goods - rent - staff - svc - pays - power - wear, tp = Math.max(0, base) * num(S.taxProfit) / 100;
+  out.lines = [['Аренда', rent], ['Зарплаты', staff], ['Электричество', power], ['Обслуживание оборудования', svc], ['Регулярные платежи', pays], ['Кредит', loan], ['Товар и расходники', goods], ['Налоги и комиссии', cut + tp]];
+  out.exp = out.lines.reduce((s, x) => s + x[1], 0); out.back = back; out.cash = rev + back - out.exp; out.wear = wear; out.net = out.cash - wear;
+  const fixed = rent + staff + svc + pays + power + loan - back, margin = rev - cut - goods; out.fixed = fixed;
+  out.even = rev && margin > 0 ? fixed / margin : null; // какая доля нынешнего потока нужна, чтобы выйти в ноль
+  out.reserve = num(S.reserve) * (out.exp - goods - cut - tp) / 12; if (out.reserve) out.start.push(['Запас на первые месяцы', out.reserve]);
+  out.invest = out.start.reduce((s, x) => s + x[1], 0); out.own = Math.max(0, out.invest - num(S.loan.sum)); out.payback = out.cash > 0 && out.own ? out.own / (out.cash / 12) : null;
+  // себестоимость
+  out.products = S.products.map((p) => { const q = num(p.out) || 1, mat = matOf(p), work = num(p.mins) / 60 * num(p.rate) / q, el = num(p.kwh) * T / q, sold = S.services.filter((s) => s.kind === 'prod' && s.prod === p.id).reduce((s, x) => s + num(x.count) * flow * openY / 12, 0), plan = num(p.plan) || sold, over = plan ? fixed / 12 * num(p.share) / 100 / plan : 0, cost = mat + work + el + over, price = num(p.price), advise = cost * (1 + num(p.markup) / 100); return { mat, work, el, over, cost, price, advise, plan, gain: price - cost, noPlan: num(p.share) > 0 && !plan }; });
+  // час пик
+  out.peak = Math.ceil(out.visits * num(S.visitH) / (num(S.hours) || 1) * (num(S.peak) || 1) - 1e-9); out.seats = all.reduce((s, { it }) => s + num(it.places) * pcs(it), 0);
+  // оплаты по датам
+  const dues = []; const due = (path, name, sum, o, per = o.per) => { if (sum) dues.push({ path, name, sum, per, date: o.date, done: num(o.done) }); };
+  S.places.forEach((p, i) => p.mode === 'rent' && due(`places.${i}`, p.name, placeSum(p), p)); S.pays.forEach((p, i) => due(`pays.${i}`, p.name, num(p.sum), p));
+  S.floors.forEach((f, i) => f.items.forEach((it, j) => due(`floors.${i}.items.${j}.svc`, 'Обслуживание: ' + it.name, num(it.svc.sum) * pcs(it), it.svc))); S.sources.forEach((s, i) => due(`sources.${i}.svc`, 'Обслуживание: ' + s.name, num(s.svc.sum), s.svc)); due('loan', 'Кредит', out.loan, S.loan, 'month');
+  for (const d of dues) { const b = parseDay(d.date); d.next = b && !(d.path === 'loan' && d.done >= num(S.loan.months)) ? nth(b, d.per, d.done) : null; } out.dues = dues;
+  return out;
+}
+// все оплаты до даты end включительно
+function schedule(R, S, end) { const L = []; for (const d of R.dues) { const b = parseDay(d.date); if (!b) continue; for (let k = d.done, n = 0; n < 800; k++, n++) { if (d.path === 'loan' && k >= num(S.loan.months)) break; const t = nth(b, d.per, k); if (t > end) break; L.push({ ...d, when: t, first: k === d.done }); } } return L.sort((a, b) => a.when - b.when); }
+</script>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const get = (o, p) => p.split('.').reduce((x, k) => x?.[k], o), set = (o, p, v) => { const k = p.split('.'), l = k.pop(); k.reduce((x, i) => x[i], o)[l] = v; };
+const fmt = (v, n = 0) => (Math.round(v * 10 ** n) / 10 ** n + 0).toLocaleString('ru-RU', { maximumFractionDigits: n });
+const money = (v) => `${fmt(v, v && Math.abs(v) < 100 ? 2 : 0)} ${esc(S.cur)}`, clone = (x) => JSON.parse(JSON.stringify(x));
+let toastT; const toast = (t) => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 4000); };
+
+// ---------- Хранение ----------
+const KEY = 'biznes-plan-v1', isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+const fill = (d, s) => { const o = clone(d); for (const k in o) { const v = s?.[k]; if (v === undefined || v === null || k === '__proto__') continue; if (isObj(o[k])) { if (isObj(v)) o[k] = fill(o[k], v); } else if (Array.isArray(o[k])) { if (Array.isArray(v)) o[k] = v; } else if (typeof o[k] === typeof v) o[k] = v; else if (typeof o[k] === 'string' && typeof v === 'number') o[k] = String(v); } return o; };
+const normal = (s) => { const L = (a, f) => (Array.isArray(a) ? a : []).filter(isObj).map((x) => fill(f(x), x)), o = fill(defaults(), s); if (!['₴', '$', '€'].includes(o.cur)) o.cur = '₴'; o.floors = L(o.floors, () => newFloor()).map((f) => ({ ...f, items: L(f.items, (x) => newItem(x.type)).map((i) => ({ ...i, type: TYPES[i.type] ? i.type : 'box', rot: [0, 90, 180, 270].includes(i.rot) ? i.rot : 0 })), opens: L(f.opens, newOpen) })); if (!o.floors.length) o.floors = [newFloor()]; o.places = L(o.places, newPlace); o.staff = L(o.staff, newStaff); o.pays = L(o.pays, newPay); o.once = L(o.once, newOnce); o.sources = L(o.sources, newSource); o.services = L(o.services, newService); o.products = L(o.products, newProduct).map((p) => ({ ...p, ingr: L(p.ingr, newIngr) })); return o; };
+let db = { list: [], cur: 0 }, S, R, G = [], fi = 0, sel = null, tab = 'plan', view3 = false, zoom = 1, layers = { walk: true, zone: true }, per = 'month', ndays = '10', yaw = 0.6, moreIss = false, hist = [], last = '', failed = false;
+const open = new Set(['p0']);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); failed = false; } catch { if (!failed) toast('Не удаётся сохранить на устройстве. Сохраните проект в файл через меню.'); failed = true; } };
+let commitT; const commit = () => { clearTimeout(commitT); const s = JSON.stringify(S); if (s !== last) { if (last) { hist.push(last); if (hist.length > 60) hist.shift(); } last = s; } $('#undo').disabled = !hist.length; };
+
+// ---------- Поля ----------
+const inp = (p, extra) => `id="f-${p.replace(/\./g, '-')}" data-p="${p}" ${extra}`;
+const F = (p, l, u = '', hint = '', cls = '') => `<label class="f ${cls}"><span>${l}</span><span class="num"><input ${inp(p, 'inputmode="decimal" autocomplete="off"')} value="${esc(get(S, p))}"><i>${u}</i></span>${hint ? `<small>${hint}</small>` : ''}</label>`;
+const T = (p, l, cls = 'wide') => `<label class="f ${cls}"><span>${l}</span><input ${inp(p, 'autocomplete="off" maxlength="80"')} value="${esc(get(S, p))}"></label>`;
+const D = (p, l) => `<label class="f"><span>${l}</span><input type="date" ${inp(p, '')} value="${esc(get(S, p))}"></label>`;
+const Q = (p, l, o, cls = '') => `<label class="f ${cls}"><span>${l}</span><select ${inp(p, '')}>${o.map(([v, t]) => `<option value="${esc(v)}"${String(get(S, p)) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+const C = (p, l) => `<label class="check wide"><input type="checkbox" ${inp(p, get(S, p) ? 'checked' : '')}>${l}</label>`;
+const O = (k, h) => `<span data-o="${k}">${h}</span>`;
+const PERS = [['day', 'Каждый день'], ['week', 'Раз в неделю'], ['month', 'Раз в месяц'], ['quarter', 'Раз в 3 месяца'], ['half', 'Раз в полгода'], ['year', 'Раз в год'], ['year2', 'Раз в 2 года'], ['year3', 'Раз в 3 года'], ['year5', 'Раз в 5 лет']];
+const card = (k, name, val, body) => `<details class="card" data-k="${k}"${open.has(k) ? ' open' : ''}><summary><b data-o="b${k}">${name}</b><span data-o="c${k}">${val}</span></summary><div>${body}</div></details>`;
+const tools = (p, copy = true) => `<div class="row wide">${copy ? `<button type="button" data-copy="${p}">Копия</button>` : ''}<button type="button" class="del push" data-del="${p}">Удалить</button></div>`;
+const split = (y) => `${money(y / 365)} в день, ${money(y / 12)} в месяц`;
+const dateRu = (d, y) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+
+// ---------- Рисунки предметов: коробочки в долях ширины, глубины и высоты. Лицевая сторона внизу. ----------
+const ART = {
+  box: [[0, 0, 1, 1, 0, 1, 1]], wall: [[0, 0, 1, 1, 0, 1, 3]], mat: [[0, 0, 1, 1, 0, 1, 2]], round: [[0, 0, 1, 1, 0, 1, 2, 'o']],
+  run: [[0, 0.12, 1, 0.88, 0, 0.13, 1], [0.12, 0.2, 0.76, 0.78, 0.13, 0.16, 3], [0, 0, 0.1, 0.12, 0, 0.85, 2], [0.9, 0, 0.1, 0.12, 0, 0.85, 2], [0, 0, 1, 0.12, 0.85, 1, 3]],
+  bike: [[0.2, 0, 0.6, 0.3, 0, 0.6, 2], [0.38, 0.3, 0.24, 0.55, 0, 0.25, 1], [0.15, 0.02, 0.7, 0.12, 0.6, 1, 3], [0.25, 0.62, 0.5, 0.25, 0.55, 0.65, 3], [0.1, 0.85, 0.8, 0.12, 0, 0.08, 2]],
+  bench: [[0.1, 0, 0.8, 1, 0.75, 1, 2], [0.2, 0.08, 0.6, 0.08, 0, 0.75, 3], [0.2, 0.84, 0.6, 0.08, 0, 0.75, 3]],
+  press: [[0.33, 0.12, 0.34, 0.88, 0, 0.35, 2], [0.2, 0, 0.06, 0.12, 0, 0.85, 3], [0.74, 0, 0.06, 0.12, 0, 0.85, 3], [0, 0, 1, 0.05, 0.85, 0.9, 3], [0.02, 0, 0.05, 0.24, 0.72, 1, 3], [0.93, 0, 0.05, 0.24, 0.72, 1, 3]],
+  rack: [[0, 0, 0.07, 0.1, 0, 0.95, 3], [0.93, 0, 0.07, 0.1, 0, 0.95, 3], [0, 0.9, 0.07, 0.1, 0, 0.95, 3], [0.93, 0.9, 0.07, 0.1, 0, 0.95, 3], [0, 0, 1, 0.1, 0.95, 1, 2], [0, 0.9, 1, 0.1, 0.95, 1, 2], [0.07, 0.45, 0.86, 0.05, 0.55, 0.58, 3]],
+  cross: [[0, 0, 0.15, 1, 0, 0.95, 2], [0.85, 0, 0.15, 1, 0, 0.95, 2], [0, 0.4, 1, 0.2, 0.95, 1, 3]],
+  block: [[0.1, 0, 0.8, 0.28, 0, 1, 2], [0.3, 0.5, 0.4, 0.4, 0, 0.22, 3], [0.1, 0.28, 0.8, 0.1, 0.85, 0.9, 3]],
+  shelf: [[0, 0, 1, 1, 0, 0.06, 2], [0, 0, 0.03, 1, 0.06, 0.94, 3], [0.97, 0, 0.03, 1, 0.06, 0.94, 3], [0.03, 0, 0.94, 0.9, 0.3, 0.36, 1], [0.03, 0, 0.94, 0.9, 0.62, 0.68, 1], [0, 0, 1, 1, 0.94, 1, 2], [0.08, 0.1, 0.35, 0.6, 0.06, 0.24, 3], [0.55, 0.1, 0.35, 0.6, 0.36, 0.56, 3], [0.1, 0.1, 0.3, 0.6, 0.68, 0.86, 3]],
+  counter: [[0.02, 0.1, 0.96, 0.8, 0, 0.93, 1], [0, 0, 1, 1, 0.93, 1, 3]], fridge: [[0, 0, 1, 0.94, 0, 1, 1], [0.05, 0.94, 0.9, 0.06, 0.05, 0.95, 2]], oven: [[0, 0, 1, 0.92, 0, 1, 2], [0.1, 0.92, 0.8, 0.08, 0.15, 0.7, 3]],
+  table: [[0.04, 0.05, 0.06, 0.1, 0, 0.93, 3], [0.9, 0.05, 0.06, 0.1, 0, 0.93, 3], [0.04, 0.85, 0.06, 0.1, 0, 0.93, 3], [0.9, 0.85, 0.06, 0.1, 0, 0.93, 3], [0, 0, 1, 1, 0.93, 1, 1]],
+  chair: [[0.08, 0.15, 0.84, 0.8, 0, 0.5, 2], [0.08, 0, 0.84, 0.15, 0, 1, 3]], sofa: [[0, 0, 1, 0.3, 0, 1, 2], [0, 0.3, 0.12, 0.7, 0, 0.75, 2], [0.88, 0.3, 0.12, 0.7, 0, 0.75, 2], [0.12, 0.3, 0.76, 0.7, 0, 0.5, 1]],
+  wc: [[0.05, 0, 0.9, 0.28, 0, 1, 2], [0.12, 0.28, 0.76, 0.72, 0, 0.5, 1, 'o']], sink: [[0.3, 0.1, 0.4, 0.5, 0, 0.8, 2], [0, 0, 1, 1, 0.8, 1, 1]],
+  stairs: Array.from({ length: 10 }, (_, i) => [0, i / 10, 1, 0.1, 0, 1 - i / 10, i % 2 ? 1 : 2]),
+};
+const artOf = (it) => { const L = ART[TYPES[it.type]?.art] || ART.box; if (it.type !== 'wall' || !num(it.gate)) return L; const W = num(it.w) || 1, g = Math.min(num(it.gate), W), a = Math.min(num(it.gateAt), W - g); return [[0, 0, a / W, 1, 0, 1, 3], [(a + g) / W, 0, (W - a - g) / W, 1, 0, 1, 3], [a / W, 0, g / W, 1, 0.75, 1, 3]].filter((b) => b[2] > 0.001); };
+const bit = (it, [u, v, w, d]) => local({ ...it, x: 0, y: 0 }, u * num(it.w), v * num(it.d), w * num(it.w), d * num(it.d));
+
+// ---------- Чертёж сверху ----------
+const box = (r, a) => `<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${Math.max(0, r.w).toFixed(1)}" height="${Math.max(0, r.h).toFixed(1)}" ${a}/>`;
+const swept = (g, want) => { if (!g) return ''; const n = g.xs.length; let d = ''; for (let j = 0; j < g.ys.length; j++) for (let i = 0; i < n; i++) if (want(g.state[j * n + i])) { let k = i; while (k + 1 < n && want(g.state[j * n + k + 1])) k++; d += `M${g.xs[i].toFixed(0)} ${g.ys[j].toFixed(0)}h${Math.max(0.1, g.xs[k] - g.xs[i]).toFixed(0)}.1`; i = k; } return d; };
+const band = (g, want, c) => { const d = swept(g, want); return d ? `<path d="${d}" fill="none" stroke="var(--${c})" stroke-width="${g.W}" stroke-linecap="round" stroke-linejoin="round"/>` : ''; };
+const under = (g) => (layers.walk ? band(g.g1, (s) => s === 0, 'walk0') + band(g.g1, (s) => s === 2, 'walk1') + band(g.g2, (s) => s === 2, 'walk2') : '');
+const over = (fl, g, u) => {
+  let h = '';
+  for (const i of g.issues) if (i.kind !== 'gap') for (const b of i.boxes) { const c = i.k === 'err' ? 'err' : 'warn', r = b.w < 8 || b.h < 8 ? { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 } : b; h += box(r, `fill="var(--${c})" fill-opacity="${i.kind === 'lost' || i.kind === 'high' ? 0.18 : 0.4}" stroke="var(--${c})" stroke-width="${2.5 * u}" stroke-dasharray="${i.k === 'err' ? 0 : 6 * u}"`); }
+  if (layers.walk) for (const q of g.gaps) if (q.k === 0 || g.need === g.two) { const c = q.k ? 'warn' : 'err', x = q.x + q.w / 2, y = q.y + q.h / 2; h += box(q, `fill="var(--${c})" fill-opacity=".22"`) + `<path d="${q.vert ? `M${x} ${q.y}V${q.y + q.h}` : `M${q.x} ${y}H${q.x + q.w}`}" stroke="var(--${c})" stroke-width="${2 * u}"/>`; if ((q.vert ? q.w : q.h) / u > 14) h += `<text class="halo" x="${x}" y="${y}" font-size="${12 * u}" font-weight="700" stroke-width="${4 * u}" style="fill:var(--${c})">${Math.floor(q.g + 0.01)}</text>`; }
+  return h;
+};
+function label(it, n, u) {
+  const f = size(it), turn = f.h > f.w * 1.25, W = (turn ? f.h : f.w) / u, H = (turn ? f.w : f.h) / u, fs = 11, cw = fs * 0.56; if (it.type === 'wall' || it.type === 'col') return '';
+  const lines = [], max = Math.floor((W - 4) / cw); let bad = false; for (const w of String(it.name).split(/\s+/)) { if (w.length > max) bad = true; if (lines.length && (lines.at(-1) + ' ' + w).length <= max) lines[lines.length - 1] += ' ' + w; else lines.push(w); }
+  const full = !bad && lines.length * 13 <= H, L = full ? lines : [String(n)]; if (!full && Math.min(W, H) < 9) return '';
+  return `<g transform="translate(${f.w / 2} ${f.h / 2})${turn && full ? ' rotate(-90)' : ''}">${L.map((t, i) => `<text class="halo" y="${(i - (L.length - 1) / 2) * 13 * u}" font-size="${fs * u}" font-weight="600" stroke-width="${3 * u}" style="stroke:var(--it)">${esc(t)}</text>`).join('')}</g>`;
+}
+function itemSvg(it, i, u, on) {
+  const f = size(it), H3 = num(it.z) >= HEAD; if (it.type === 'void') return `<g data-i="${i}" class="${on ? 'sel' : ''}" transform="translate(${it.x} ${it.y})">${box({ x: 0, y: 0, ...f }, `fill="var(--fill)" stroke="var(--wall)" stroke-width="${3 * u}" stroke-dasharray="${on ? 6 * u : 0}"`)}${label({ ...it, name: 'Вырез' }, i + 1, u)}</g>`;
+  const shapes = [...artOf(it)].sort((a, b) => a[5] - b[5]).map((b) => { const r = bit(it, b), a = `fill="var(--it${b[6] > 1 ? b[6] : ''})" stroke="var(--itl)" stroke-width="${0.8 * u}"`; return b[7] ? `<ellipse cx="${r.x + r.w / 2}" cy="${r.y + r.h / 2}" rx="${r.w / 2}" ry="${r.h / 2}" ${a}/>` : box(r, a); }).join('');
+  const m = local({ ...it, x: 0, y: 0 }, num(it.w) / 2, num(it.d), 0, 0), arrow = num(it.front) ? `<path transform="translate(${m.x} ${m.y}) rotate(${it.rot})" d="M${-5 * u} ${2 * u}h${10 * u}l${-5 * u} ${6 * u}z" fill="var(--itl)"/>` : '';
+  return `<g data-i="${i}" class="${on ? 'sel' : ''}" transform="translate(${it.x} ${it.y})"${H3 ? ' opacity=".6"' : ''}>${box({ x: 0, y: 0, ...f }, `fill="${it.type === 'wall' && num(it.gate) ? 'transparent' : 'var(--it)'}"`)}${shapes}${arrow}${label(it, i + 1, u)}${box({ x: 0, y: 0, ...f }, `fill="transparent" stroke="${on ? 'var(--acc)' : 'none'}" stroke-width="${3 * u}"`)}</g>`;
+}
+const zonesSvg = (fl, u) => (layers.zone ? fl.items.map((it) => (it.plan && num(it.z) < HEAD ? [frontZone(it), ...sideZones(it)].filter(Boolean).map((z) => box(z, `fill="none" stroke="var(--it3)" stroke-width="${u}" stroke-dasharray="${4 * u} ${4 * u}"`)).join('') : '')).join('') : '');
+function planSvg(fl, g, px, live = true) {
+  const { room } = g, wall = 20; if (!room.w || !room.h) return '<p class="note" style="padding:16px">Впишите длину и ширину этажа.</p>';
+  const u0 = (room.w + 60) / px, pad = wall + 30 * u0, vw = room.w + pad * 2, vh = room.h + pad * 2, u = vw / px; let grid = '';
+  for (let x = 100; x < room.w; x += 100) grid += `M${x} 0V${room.h}`; for (let y = 100; y < room.h; y += 100) grid += `M0 ${y}H${room.w}`;
+  const doors = fl.opens.map((o) => { const r = openRect(o, room), w = num(o.w), side = o.wall, t = side === '1' ? `translate(${r.x + w} 0) rotate(180)` : side === '2' ? `translate(${room.w} ${r.y + w}) rotate(-90)` : side === '4' ? `translate(0 ${r.y}) rotate(90)` : `translate(${r.x} ${room.h})`, c = o.kind === 'win' ? 'bar' : o.kind === 'out' ? 'ok' : 'acc'; return `<g transform="${t}"><rect y="0" width="${w}" height="${wall}" fill="var(--bg)"/>${o.kind === 'win' ? `<path d="M0 ${wall * 0.3}H${w}M0 ${wall * 0.7}H${w}" stroke="var(--bar)" stroke-width="${2 * u}"/>` : `<path d="M0 ${wall}V${Math.min(w, wall + 24 * u)}" stroke="var(--${c})" stroke-width="${2.5 * u}" fill="none"/><path d="M${w / 2 - 6 * u} ${wall}h${12 * u}l${-6 * u} ${-9 * u}z" fill="var(--${c})"/>`}</g>`; }).join('');
+  const dim = (x1, y1, x2, y2, t, v) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="var(--soft)" stroke-width="${u}"/><text class="halo" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2}" ${v ? `transform="rotate(-90 ${x1} ${(y1 + y2) / 2})"` : ''} font-size="${13 * u}" stroke-width="${6 * u}">${t} м</text>`, off = wall + 16 * u;
+  const flat = [...fl.items.entries()].filter(([, i]) => i.plan).sort((a, b) => (num(a[1].z) + (isBuild(a[1].type) ? -1 : 0)) - (num(b[1].z) + (isBuild(b[1].type) ? -1 : 0)));
+  return `<svg ${live ? 'id="plan"' : ''} viewBox="${-pad} ${-pad} ${vw} ${vh}" width="${px}" height="${px * vh / vw}" data-u="${u}" role="img" aria-label="Чертёж: ${esc(fl.name)}, ${fmt(room.w / 100, 2)} на ${fmt(room.h / 100, 2)} м">
+${box({ x: -wall, y: -wall, w: room.w + wall * 2, h: room.h + wall * 2 }, 'fill="var(--wall)"')}${box(room, 'fill="var(--bg)"')}<g class="un">${under(g)}</g><path d="${grid}" stroke="var(--soft)" stroke-opacity=".22" stroke-width="${u}"/>${doors}<g class="zo">${zonesSvg(fl, u)}</g>
+${flat.map(([i, it]) => itemSvg(it, i, u, live && it.id === sel)).join('')}<g class="ov" pointer-events="none">${over(fl, g, u)}</g>${dim(0, -off, room.w, -off, fmt(room.w / 100, 2))}${dim(-off, 0, -off, room.h, fmt(room.h / 100, 2), true)}</svg>`;
+}
+
+// ---------- Объёмный вид ----------
+function isoSvg(fl, g, px) {
+  const { room } = g, H = num(fl.H) * 100 || 300, c = Math.cos(yaw), s = Math.sin(yaw), tilt = 0.55, cx = room.w / 2, cy = room.h / 2;
+  const P = (x, y, z) => { const a = (x - cx) * c - (y - cy) * s, b = (x - cx) * s + (y - cy) * c; return [a, b * tilt - z * 0.83]; };
+  const R0 = Math.hypot(room.w, room.h) / 2, vw = R0 * 2 + 40, topY = -R0 * tilt - H * 0.83 - 20, vh = R0 * tilt * 2 + H * 0.83 + 60, u = vw / px;
+  const poly = (L, f, a = '') => `<polygon points="${L.map((p) => P(...p).map((v) => v.toFixed(1)).join()).join(' ')}" fill="${f}" ${a}/>`, st = `stroke="var(--itl)" stroke-width="${0.7 * u}" stroke-linejoin="round"`;
+  const vx = s, vy = c; // куда смотрит зритель: к нему повёрнуты грани в сторону (vx, vy)
+  const B = []; const put = (r, z0, z1, tone, bad) => { if (r.w > 0 && r.h > 0 && z1 > z0) B.push({ x1: r.x, x2: r.x + r.w, y1: r.y, y2: r.y + r.h, z1: z0, z2: z1, tone, bad }); };
+  for (const it of fl.items) if (it.plan && it.type !== 'void') { const Z = num(it.z), h = topOf(it, H) - Z, low = isBuild(it.type) ? Math.min(h, 220) : h; for (const b of artOf(it)) { const r = bit(it, b); put({ ...r, x: r.x + it.x, y: r.y + it.y }, Z + b[4] * low, Z + b[5] * low, b[6], g.bad.has(it.id) || g.lost.includes(it.id)); } }
+  const inn = fl.opens.find((o) => o.kind === 'in'); if (inn) { const o = openRect(inn, room), x = Math.min(room.w - 60, Math.max(60, o.x + o.w / 2)), y = Math.min(room.h - 60, Math.max(60, o.y + o.h / 2)); put({ x: x - 22, y: y - 12, w: 44, h: 24 }, 0, 145, 'p'); put({ x: x - 10, y: y - 10, w: 20, h: 20 }, 147, 175, 'p'); }
+  const far = (a, b) => (a.x2 <= b.x1 + 0.01 && vx > 0) || (a.x1 >= b.x2 - 0.01 && vx < 0) || (a.y2 <= b.y1 + 0.01 && vy > 0) || (a.y1 >= b.y2 - 0.01 && vy < 0) || a.z2 <= b.z1 + 0.01;
+  const n = B.length, after = B.map(() => []), out = [], mark = new Uint8Array(n); B.forEach((a, i) => { for (let j = i + 1; j < n; j++) { const p = far(a, B[j]), q = far(B[j], a); if (p && !q) after[j].push(i); else if (q && !p) after[i].push(j); } });
+  const go = (i) => { if (mark[i]) return; mark[i] = 1; after[i].forEach(go); out.push(B[i]); }; B.map((b, i) => [i, (b.x1 + b.x2) * vx + (b.y1 + b.y2) * vy]).sort((a, b) => a[1] - b[1]).forEach(([i]) => go(i));
+  const faces = out.map((b) => { const f = b.tone === 'p' ? 'var(--acc)' : b.bad ? 'var(--walk0)' : `var(--it${b.tone > 1 ? b.tone : ''})`, X = vx > 0 ? b.x2 : b.x1, Y = vy > 0 ? b.y2 : b.y1; return poly([[X, b.y1, b.z1], [X, b.y2, b.z1], [X, b.y2, b.z2], [X, b.y1, b.z2]], f, st + ' style="filter:brightness(.72)"') + poly([[b.x1, Y, b.z1], [b.x2, Y, b.z1], [b.x2, Y, b.z2], [b.x1, Y, b.z2]], f, st + ' style="filter:brightness(.86)"') + poly([[b.x1, b.y1, b.z2], [b.x2, b.y1, b.z2], [b.x2, b.y2, b.z2], [b.x1, b.y2, b.z2]], f, st); }).join('');
+  const Wx = vx > 0 ? 0 : room.w, Wy = vy > 0 ? 0 : room.h, wl = `stroke="var(--wall)" stroke-width="${1.5 * u}"`;
+  const holes = fl.opens.map((o) => { const r = openRect(o, room), z = o.kind === 'win' ? [90, 210] : [0, 205], back = (r.w === 0 && r.x === Wx) || (r.h === 0 && r.y === Wy), k = o.kind === 'win' ? 'var(--walk2)' : 'var(--it2)'; return back ? poly([[r.x, r.y, z[0]], [r.x + r.w, r.y + r.h, z[0]], [r.x + r.w, r.y + r.h, z[1]], [r.x, r.y, z[1]]], k, wl) : poly([[r.x, r.y, 0], [r.x + r.w, r.y + r.h, 0], [r.x + r.w + (r.w ? 0 : r.x ? 14 : -14), r.y + r.h + (r.h ? 0 : r.y ? 14 : -14), 0], [r.x + (r.w ? 0 : r.x ? 14 : -14), r.y + (r.h ? 0 : r.y ? 14 : -14), 0]], o.kind === 'win' ? 'var(--bar)' : 'var(--acc)'); }).join('');
+  return `<svg viewBox="${-vw / 2} ${topY} ${vw} ${vh}" width="${px}" height="${px * vh / vw}" role="img" aria-label="Объёмный вид: ${esc(fl.name)}">${poly([[0, 0, 0], [room.w, 0, 0], [room.w, room.h, 0], [0, room.h, 0]], 'var(--fill)', wl)}${fl.items.filter((i) => i.type === 'void' && i.plan).map((i) => { const f = foot(i); return poly([[f.x, f.y, 0], [f.x + f.w, f.y, 0], [f.x + f.w, f.y + f.h, 0], [f.x, f.y + f.h, 0]], 'var(--bg)', wl); }).join('')}${poly([[Wx, 0, 0], [Wx, room.h, 0], [Wx, room.h, H], [Wx, 0, H]], 'var(--fill)', wl + ' style="filter:brightness(.93)"')}${poly([[0, Wy, 0], [room.w, Wy, 0], [room.w, Wy, H], [0, Wy, H]], 'var(--fill)', wl)}${holes}${faces}</svg>`;
+}
+
+// ---------- Раздел «Чертёж» ----------
+const WALLN = [['1', 'Верхняя'], ['2', 'Правая'], ['3', 'Нижняя'], ['4', 'Левая']];
+const issRow = (i) => { const it = S.floors[fi].items.find((x) => x.id === i.ids[0]); return `<div class="iss ${i.k}"><p><b>${{ err: 'Не годится.', warn: 'Тесно.', info: 'Узко.' }[i.k]}</b>${esc(i.t)}</p>${i.ids.map((d) => S.floors[fi].items.find((x) => x.id === d)).filter(Boolean).slice(0, 1).map((x) => `<button type="button" data-pick="${x.id}">Показать</button>`).join('')}${it && i.k !== 'info' ? `<button type="button" data-spot="${it.id}">Найти место</button><button type="button" data-swap="${it.id}">Заменить</button><button type="button" class="del" data-rm="${it.id}">Убрать</button>` : ''}</div>`; };
+const hard = (g) => g.issues.filter((i) => i.k !== 'info');
+function stateBox(g) { const L = hard(g); return !L.length ? `<div class="state ok">Всё помещается, ко всему ${g.need === g.two ? 'можно пройти вдвоём' : 'можно подойти'}.</div>` : L.some((i) => i.k === 'err') ? `<div class="state err">${L.some((i) => ['out', 'hit', 'high', 'lost', 'size'].includes(i.kind)) ? 'Не всё помещается. Уберите, замените или передвиньте то, что отмечено красным.' : 'Есть проблема с проходом.'}</div>` : '<div class="state warn">Всё помещается, но местами тесно.</div>'; }
+function issues(g) {
+  const L = hard(g), soft = g.issues.filter((i) => i.k === 'info'), n = L.length;
+  return (moreIss ? L : L.slice(0, 5)).map(issRow).join('') + (n > 5 ? `<button type="button" data-act="more" class="add">${moreIss ? 'Свернуть' : `Показать ещё ${n - 5}`}</button>` : '') + (soft.length ? card('soft', 'Узкие щели', String(soft.length), `<p class="note">${g.need === g.two ? 'Двоим' : 'Человеку'} здесь не протиснуться, но подойти к предметам можно с другой стороны.</p>` + soft.map(issRow).join('')) : '');
+}
+const elAsk = (p) => { const v = get(S, p + '.el'); return `<div class="ask wide"><p>Работает от электричества?</p><div class="seg"><button type="button" data-set="${p}.el=yes" aria-pressed="${v === 'yes'}">Да</button><button type="button" data-set="${p}.el=no" aria-pressed="${v === 'no'}">Нет</button></div>${v === 'yes' ? `<div class="fields" style="margin-top:10px">${F(p + '.kw', 'Мощность', 'кВт', 'С таблички на приборе. 500 Вт это 0,5 кВт.')}${F(p + '.hrs', 'Включён в день', 'ч')}${F(p + '.load', 'Средняя нагрузка', '%', '100, если всё время на полную.')}${C(p + '.always', 'Работает и в выходные')}</div>` : ''}</div>`; };
+const svcF = (p) => `${F(p + '.sum', 'Обслуживание, проверка мастером', esc(S.cur))}${Q(p + '.per', 'Как часто', PERS)}${D(p + '.date', 'Ближайшая дата')}<p class="f"><small>Выходит</small>${O('sv' + p, split(yearly(get(S, p + '.sum'), get(S, p + '.per'))))}</p>`;
+function itemForm(p, it) {
+  const b = isBuild(it.type); return `<div class="fields">${T(p + '.name', 'Название')}${it.plan ? `${F(p + '.w', 'Ширина', 'см')}${F(p + '.d', b ? (it.type === 'wall' ? 'Толщина' : 'Глубина') : 'Глубина', 'см')}` : F(p + '.qty', 'Количество', 'шт')}${it.type === 'wall' ? F(p + '.gate', 'Проём двери', 'см', 'Пусто, если двери нет.') + F(p + '.gateAt', 'Проём от края', 'см') : ''}${b || !it.plan ? '' : `${F(p + '.h', 'Высота', 'см')}${F(p + '.z', 'Низ от пола', 'см', 'Для того, что висит.')}${F(p + '.front', 'Нужно места спереди', 'см', 'Сторона со стрелкой.')}${F(p + '.side', 'Нужно места по бокам', 'см')}${F(p + '.places', 'Сколько человек занимается', '')}`}
+${b ? '' : `${F(p + '.price', 'Цена', esc(S.cur), it.plan ? '' : 'За одну штуку.')}${F(p + '.ship', 'Доставка и установка', esc(S.cur))}${F(p + '.life', 'Прослужит', 'лет', 'Чтобы посчитать износ.')}`}${b ? '' : elAsk(p) + svcF(p + '.svc')}</div>`;
+}
+function viewPlan() {
+  const fl = S.floors[fi], g = G[fi], p = 'floors.' + fi, j = fl.items.findIndex((i) => i.id === sel), it = fl.items[j], off = fl.items.map((x, i) => [x, i]).filter(([x]) => !x.plan), on = fl.items.map((x, i) => [x, i]).filter(([x]) => x.plan);
+  const panel = it && it.plan ? `<h3 data-o="sel">${esc(it.name)}</h3><div class="row"><button type="button" data-act="turn">Повернуть</button><button type="button" data-spot="${it.id}">Найти место</button><button type="button" data-copy="${p}.items.${j}">Копия</button><button type="button" data-swap="${it.id}">Заменить</button><button type="button" class="del" data-rm="${it.id}">Убрать</button></div><div class="row" aria-label="Сдвиг на 5 см">${[['←', -5, 0], ['↑', 0, -5], ['↓', 0, 5], ['→', 5, 0]].map(([t, x, y]) => `<button type="button" data-move="${x},${y}" aria-label="Сдвинуть ${t}">${t}</button>`).join('')}<small>сдвиг на 5 см</small><button type="button" class="push" data-act="unsel">Готово</button></div>` : '';
+  return `${S.example ? '<div class="ex"><p>Это пример с выдуманными ценами: понажимайте, а потом начните свой.</p><button type="button" class="main" data-act="new">Начать свой проект</button></div>' : ''}
+<div class="row"><div class="seg">${S.floors.map((f, i) => `<button type="button" data-floor="${i}" aria-pressed="${i === fi}">${O('tab' + i, esc(f.name || i + 1))}${G[i].issues.some((x) => x.k === 'err') ? ' <span class="neg" aria-label="есть ошибки">●</span>' : ''}</button>`).join('')}</div><button type="button" data-act="floor">+ Этаж</button><div class="seg push"><button type="button" data-act="flat" aria-pressed="${!view3}">Сверху</button><button type="button" data-act="iso" aria-pressed="${view3}">Объём</button></div></div>
+<div class="two"><div><div class="plan" id="${view3 ? 'iso' : 'box'}"></div>
+<div class="row"><button type="button" class="main" data-act="add">+ Добавить предмет</button>${view3 ? '<button type="button" data-act="left">↺ Повернуть</button><button type="button" data-act="right">Повернуть ↻</button>' : `<button type="button" data-act="out" aria-label="Уменьшить">−</button><button type="button" data-act="in" aria-label="Увеличить">+</button><label class="check"><input type="checkbox" data-layer="walk"${layers.walk ? ' checked' : ''}>Проходы</label><label class="check"><input type="checkbox" data-layer="zone"${layers.zone ? ' checked' : ''}>Рабочие зоны</label>`}</div>
+${view3 ? '<p class="note">Проведите пальцем вбок, чтобы повернуть. Синяя фигурка у входа ростом 175 см.</p>' : `<div class="key"><span><i style="background:var(--walk2)"></i>пройдут двое</span><span><i style="background:var(--walk1)"></i>только один</span><span><i style="background:var(--walk0)"></i>сюда не попасть</span><span><i></i>человек не помещается</span></div><p class="note">${it ? 'Тащите выбранный предмет по чертежу.' : 'Нажмите на предмет, чтобы выбрать, потом тащите.'} Клетка 1 × 1 м, числа в проходах в сантиметрах.</p>`}
+</div><div><div id="state">${stateBox(g)}</div>${panel}<div id="iss">${issues(g)}</div>${panel ? `<h3>Параметры</h3>${itemForm(`${p}.items.${j}`, it)}` : ''}</div></div>
+<div class="half"><section><h2>Размеры этажа</h2><div class="fields">${T(p + '.name', 'Название')}${F(p + '.W', 'Длина', 'м')}${F(p + '.D', 'Ширина', 'м')}${F(p + '.H', 'Высота потолка', 'м')}<p class="f"><span>Площадь</span>${O('area', `${fmt(g.area, 1)} м², занято ${fmt(g.used, 1)} м²`)}</p></div>
+<h3>Двери и окна</h3>${fl.opens.map((o, i) => card('o' + o.id, { in: 'Вход', out: 'Запасной выход', win: 'Окно' }[o.kind] || 'Вход', `${WALLN.find((w) => w[0] === o.wall)?.[1] || 'Нижняя'} стена, ${esc(o.w)} см`, `<div class="fields">${Q(`${p}.opens.${i}.kind`, 'Что это', [['in', 'Вход'], ['out', 'Запасной выход'], ['win', 'Окно']])}${Q(`${p}.opens.${i}.wall`, 'Стена на чертеже', WALLN)}${F(`${p}.opens.${i}.at`, 'От левого или верхнего угла', 'см')}${F(`${p}.opens.${i}.w`, 'Ширина', 'см')}${tools(`${p}.opens.${i}`)}</div>`)).join('')}<button type="button" class="add" data-new="${p}.opens">+ Дверь или окно</button>
+<h3>Кто должен пройти</h3><div class="fields">${Q('need', 'Проходы проверять на', [['1', 'Одного человека'], ['2', 'Двоих рядом']], 'wide')}${F('one', 'Одному нужно', 'см', 'Плечи около 50 плюс запас.')}${F('two', 'Двоим нужно', 'см')}${C('busy', 'Проверять, когда все тренажёры заняты людьми')}</div>${S.floors.length > 1 ? `<div class="row"><button type="button" class="del" data-act="nofloor">Удалить этот этаж</button></div>` : ''}</section>
+<section><h2>Что на этаже</h2><div data-o="list">${on.map(([x, i]) => `<button type="button" class="li" data-pick="${x.id}"><i>${i + 1}</i><b>${esc(x.name)}<br><em>${esc(x.w)} × ${esc(x.d)} см${isBuild(x.type) || x.type === 'stairs' ? '' : x.el === 'yes' ? `, ${esc(x.kw || 0)} кВт` : x.el === 'no' ? ', без электричества' : ', электричество не указано'}</em></b><em>${num(x.price) ? money(num(x.price)) : ''}</em></button>`).join('') || '<p class="note">Пока пусто. Нажмите «Добавить предмет».</p>'}</div>
+<h3>Без места на чертеже</h3><p class="note">Свет, вентиляция, мелкий инвентарь: считается в деньгах и энергии, но не рисуется.</p>${off.map(([x, i]) => card('i' + x.id, esc(x.name), `${esc(x.qty)} шт`, itemForm(`${p}.items.${i}`, x) + tools(`${p}.items.${i}`))).join('')}<button type="button" class="add" data-act="addoff">+ Добавить без чертежа</button></section></div>`;
+}
+
+// ---------- Раздел «Расходы» ----------
+function viewCost() {
+  const all = S.floors.flatMap((f, i) => f.items.map((it, j) => ({ it, i, j }))).filter(({ it }) => !isBuild(it.type)), eq = all.reduce((s, { it }) => s + (num(it.price) + num(it.ship)) * pcs(it), 0);
+  const area = `${fmt(R.area, 1)}`;
+  return `<div class="half"><section><h2>Помещение и земля</h2>${S.places.map((x, i) => { const p = 'places.' + i, rent = x.mode === 'rent', m2 = x.unit === 'm2'; return card('p' + (i ? x.id : 0), esc(x.name), rent ? money(R.placeSum(x) * (PER[x.per] ?? 12) / 12) + ' в месяц' : money(R.placeSum(x)), `<div class="fields">${T(p + '.name', 'Название')}${Q(p + '.kind', 'Что это', [['build', 'Помещение'], ['land', 'Земля']])}${Q(p + '.mode', 'Как', [['rent', 'Аренда'], ['buy', 'Покупка']])}${F(p + '.sum', rent ? 'Аренда' : 'Цена', esc(S.cur))}${Q(p + '.unit', 'Сумма указана', [['all', 'За всё'], ['m2', 'За м²']])}${m2 ? F(p + '.area', 'Площадь', 'м²', x.kind === 'land' ? '' : `Пусто: возьму с чертежа, ${area} м².`) : ''}${rent ? Q(p + '.per', 'Платить', PERS) + D(p + '.date', 'Ближайшая оплата') + F(p + '.deposit', 'Залог', esc(S.cur)) : x.kind === 'land' ? '' : F(p + '.life', 'Срок службы здания', 'лет', 'Чтобы посчитать износ.')}${tools(p, false)}</div>`); }).join('')}<button type="button" class="add" data-new="places">+ Помещение или участок</button>
+<h2>Оборудование</h2><p class="note">Цены вписывайте здесь, предметы добавляйте на чертеже. ${O('eq', `Всего ${money(eq)}`)}.</p>${all.map(({ it, i, j }) => card('e' + it.id, esc(it.name) + `<br><small>${esc(S.floors[i].name)}</small>`, num(it.price) ? money((num(it.price) + num(it.ship)) * pcs(it)) : 'без цены', `<div class="fields">${['price|Цена', 'ship|Доставка и установка'].map((t) => { const [k, l] = t.split('|'); return F(`floors.${i}.items.${j}.${k}`, l, esc(S.cur), k === 'price' && !it.plan ? `За одну, всего ${esc(it.qty)} шт.` : ''); }).join('')}${F(`floors.${i}.items.${j}.life`, 'Прослужит', 'лет')}<p class="f"></p>${svcF(`floors.${i}.items.${j}.svc`)}<button type="button" class="wide" data-same="${i}.${j}">Те же цены всем «${esc(it.name)}»</button></div>`)).join('')}
+<h2>Разовые затраты</h2>${S.once.map((x, i) => card('n' + x.id, esc(x.name), money(num(x.sum)), `<div class="fields">${T(`once.${i}.name`, 'На что')}${F(`once.${i}.sum`, 'Сумма', esc(S.cur))}${tools('once.' + i, false)}</div>`)).join('')}<button type="button" class="add" data-new="once">+ Ремонт, документы, вывеска</button><div class="fields">${F('reserve', 'Запас на первые месяцы', 'мес', 'Сколько месяцев платить из своих, пока не пошёл доход.')}</div></section>
+<section><h2>Регулярные платежи</h2><p class="note">Фирма, мастер, интернет, охрана, вода, реклама. Сумма за год сама делится на дни и месяцы.</p>${S.pays.map((x, i) => card('r' + x.id, esc(x.name), money(yearly(x.sum, x.per) / 12) + ' в месяц', `<div class="fields">${T(`pays.${i}.name`, 'За что')}${F(`pays.${i}.sum`, 'Сумма', esc(S.cur))}${Q(`pays.${i}.per`, 'Как часто', PERS)}${D(`pays.${i}.date`, 'Ближайшая дата')}<p class="f"><small>Выходит</small>${O('pay' + i, split(yearly(x.sum, x.per)))}</p>${tools('pays.' + i)}</div>`)).join('')}<button type="button" class="add" data-new="pays">+ Платёж</button>
+<h2>Когда платить</h2>${O('dues', dues())}
+<h2>Работники</h2>${S.staff.map((x, i) => card('s' + x.id, esc(x.name), money(yearly(x.sum, x.per) * num(x.qty) * (1 + num(x.tax) / 100) / 12) + ' в месяц', `<div class="fields">${T(`staff.${i}.name`, 'Должность')}${F(`staff.${i}.qty`, 'Сколько человек', '')}${F(`staff.${i}.sum`, 'Платить одному', esc(S.cur))}${Q(`staff.${i}.per`, 'Как часто', PERS.slice(0, 3))}${F(`staff.${i}.tax`, 'Налоги сверху', '%')}${tools('staff.' + i)}</div>`)).join('')}<button type="button" class="add" data-new="staff">+ Работник</button>
+<h2>Налоги и комиссии</h2><div class="fields">${F('taxRev', 'Налог с выручки', '%')}${F('taxProfit', 'Налог с прибыли', '%')}${F('fee', 'Комиссия банка за карты', '%')}</div><p class="note" style="margin-top:8px">Фиксированный налог добавьте в регулярные платежи.</p>
+<h2>Кредит</h2><div class="fields">${F('loan.sum', 'Сумма', esc(S.cur))}${F('loan.rate', 'Ставка в год', '%')}${F('loan.months', 'Срок', 'мес')}${D('loan.date', 'Ближайший платёж')}<p class="wide note">${O('loan', R.loan ? `Платёж ${money(R.loan)} в месяц, переплата ${money(R.loan * Math.round(num(S.loan.months)) - num(S.loan.sum))}.` : 'Без кредита.')}</p></div></section></div>`;
+}
+function dues() {
+  const L = R.dues.filter((d) => d.next).sort((a, b) => a.next - b.next), t = today(), no = R.dues.filter((d) => !parseDay(d.date)); if (!R.dues.length) return '<p class="note">Появится, когда впишете платежи и даты.</p>';
+  return L.map((d) => { const n = Math.round((d.next - t) / 864e5); return `<div class="iss ${n < 0 ? 'err' : ''}"><p>${n < 0 ? '<b>Просрочено.</b>' : ''}<strong>${dateRu(d.next, d.next.getFullYear() !== t.getFullYear())}</strong> ${n > 0 ? `<small>через ${n} дн.</small>` : n === 0 ? '<small>сегодня</small>' : ''}<br>${esc(d.name)}, ${money(d.sum)}</p><button type="button" data-paid="${d.path}">Оплачено</button></div>`; }).join('') + (no.length ? `<p class="note" style="margin-top:8px">Без даты: ${no.map((d) => esc(d.name)).join(', ')}.</p>` : '');
+}
+
+// ---------- Раздел «Энергия» ----------
+const SRC = [['sun', 'Солнце'], ['wind', 'Ветер'], ['water', 'Вода'], ['gen', 'Генератор на топливе'], ['other', 'Другое']];
+function viewEnergy() {
+  const e = R.en, t = num(S.tariff);
+  return `<div class="big"><div class="lead"><small>Расход всего</small><b>${O('e1', `${fmt(e.use, 1)} кВт·ч в день`)}</b>${O('e2', `${fmt(e.use * 365 / 12)} кВт·ч в месяц`)}</div><div><small>Платить за электричество</small><b>${O('e3', t || e.cost ? money(e.cost * 365 / 12) + ' в месяц' : 'впишите тариф')}</b>${O('e4', t || e.cost ? money(e.cost) + ' в день' : '')}</div><div><small>Бесплатной энергии</small><b>${O('e5', `${fmt(e.took, 1)} кВт·ч в день`)}</b>${O('e6', e.use ? `${fmt(e.took / e.use * 100)}% расхода, экономия ${money(e.saved * 365 / 12)} в месяц` : '')}</div></div>
+<div class="half"><section><div class="fields">${F('tariff', 'Тариф', esc(S.cur) + '/кВт·ч', 'Из вашего счёта, для бизнеса он другой, чем для дома.')}${F('feed', 'Продажа излишков', esc(S.cur) + '/кВт·ч', 'Пусто, если не продаёте.')}</div>
+${R.floors.map((f, i) => `<h2>${esc(f.name)}: ${O('fl' + i, f.kw ? fmt(f.kw, 2) + ' кВт' : 'затрат на электричество нет')}</h2><p class="note">${O('fd' + i, f.kw ? `${fmt(f.day, 1)} кВт·ч в день, ${fmt(f.day * 365 / 12)} в месяц${t ? `, это ${money(f.day * t * 365 / 12)} в месяц без своих источников` : ''}.` : f.ask ? `Не указано у ${f.ask}: ответьте ниже.` : 'Ни один предмет не работает от электричества.')}</p>${S.floors[i].items.map((it, j) => (isBuild(it.type) || it.type === 'stairs' ? '' : card('k' + it.id, esc(it.name) + (it.plan || num(it.qty) === 1 ? '' : ` × ${esc(it.qty)}`), it.el === 'yes' ? `${fmt(num(it.kw) * pcs(it), 2)} кВт, ${fmt(kwhDay(it, R.dpw), 1)} кВт·ч в день` : it.el === 'no' ? 'нет' : 'не указано', `<div class="fields">${elAsk(`floors.${i}.items.${j}`)}</div>`))).join('')}`).join('')}</section>
+<section><h2 style="margin-top:0">Свои источники энергии</h2><p class="note">Их называют альтернативными или возобновляемыми: солнце, ветер, вода. Расчёт средний за год: зимой панели дают в несколько раз меньше, чем летом.</p>${S.sources.map((s, i) => { const p = 'sources.' + i, d = srcDay(s), won = Math.min(1, e.free ? e.took / e.free : 0) * d * t * 365 + (e.free && s.type !== 'gen' ? d / e.free * e.feed * 365 : 0) - yearly(s.svc.sum, s.svc.per), cost = num(s.price) * num(s.qty || '1'); return card('g' + s.id, esc(s.name), fmt(d, 1) + ' кВт·ч в день', `<div class="fields">${Q(p + '.type', 'Источник', SRC)}${T(p + '.name', 'Название', '')}${s.type === 'other' ? F(p + '.kwh', 'Даёт в день', 'кВт·ч') : F(p + '.kw', 'Мощность одного', 'кВт') + F(p + '.qty', 'Количество', 'шт')}${s.type === 'sun' ? F(p + '.sun', 'Полного солнца в день', 'ч', 'В Украине в среднем за год примерно 3–4.') + F(p + '.eff', 'Доходит до розетки', '%') : ''}${s.type === 'wind' || s.type === 'water' ? F(p + '.cf', 'Средняя отдача', '%', s.type === 'wind' ? 'У малых ветряков обычно 10–25.' : 'Зависит от потока.') : ''}${s.type === 'gen' ? F(p + '.hrs', 'Работает в день', 'ч') + F(p + '.fuel', 'Топливо', esc(S.cur) + '/кВт·ч') : ''}${s.type === 'other' ? F(p + '.qty', 'Количество для цены', 'шт') : ''}${F(p + '.price', 'Цена одного', esc(S.cur))}${F(p + '.life', 'Прослужит', 'лет')}${svcF(p + '.svc')}<p class="wide note">${O('src' + i, s.type === 'gen' ? 'Генератор включается, когда бесплатной энергии не хватает.' : cost && won > 0 ? `Окупится примерно за ${fmt(cost / won, 1)} лет.` : cost ? 'Пока не окупается: проверьте тариф и расход.' : 'Впишите цену, посчитаю окупаемость.')}</p>${tools(p)}</div>`); }).join('')}<button type="button" class="add" data-new="sources">+ Источник энергии</button><p class="note">${O('extra', e.extra > 0.05 ? `Излишек ${fmt(e.extra, 1)} кВт·ч в день${num(S.feed) ? `, продажа даст ${money(e.feed * 365 / 12)} в месяц` : ' пропадает'}.` : e.gen ? `Генератор даёт ${fmt(e.gen, 1)} кВт·ч в день.` : '')}</p></section></div>`;
+}
+
+// ---------- Раздел «Доход» ----------
+function viewIncome() {
+  const seat = R.seats && R.peak > R.seats;
+  return `<div class="big"><div class="lead"><small>Доход</small><b>${O('i1', money(R.rev / 12) + ' в месяц')}</b>${O('i2', money(R.rev / R.openY) + ' за рабочий день')}</div><div><small>Посещений</small><b>${O('i3', fmt(R.visits, 1) + ' в день')}</b>${O('i4', fmt(R.visits * R.openY / 12) + ' в месяц')}</div><div><small>В час пик одновременно</small><b>${O('i5', `около ${R.peak}`)}</b>${O('i6', R.seats ? `мест ${fmt(R.seats)}${seat ? '<span class="neg">, не хватит</span>' : ', хватает'}` : '')}</div></div>
+<div class="half"><section><h2>Услуги и продажи</h2>${S.services.map((s, i) => { const p = 'services.' + i, r = R.services[i]; return card('v' + s.id, esc(s.name), money(r.rev / 12) + ' в месяц', `<div class="fields">${T(p + '.name', 'Название')}${Q(p + '.kind', 'Как платят', [['visit', 'За каждый приход'], ['sub', 'Абонемент'], ['prod', 'Покупка товара']], 'wide')}${s.kind === 'prod' ? Q(p + '.prod', 'Продукт', [['', 'Не из списка'], ...S.products.map((x) => [x.id, x.name || 'Без названия'])], 'wide') : ''}${F(p + '.count', { sub: 'Сколько клиентов с абонементом', prod: 'Продаж в день' }[s.kind] || 'Людей в день', '')}${F(p + '.price', s.kind === 'sub' ? 'Цена абонемента' : 'Цена', esc(S.cur), s.kind === 'prod' && s.prod ? 'Пусто: возьму из продукта.' : '')}${s.kind === 'sub' ? F(p + '.months', 'Действует', 'мес') + F(p + '.vpw', 'Ходят в неделю', 'раз') : ''}${s.kind === 'prod' && s.prod ? '' : F(p + '.cost', s.kind === 'prod' ? 'Закупка одной штуки' : 'Расходники на один приход', esc(S.cur))}${tools(p)}</div>`); }).join('')}<button type="button" class="add" data-new="services">+ Услуга или продажа</button>
+<h2>Режим работы</h2><div class="fields">${F('days', 'Рабочих дней в неделю', '')}${F('hours', 'Часов в день', 'ч')}${F('visitH', 'Один человек проводит', 'ч')}${F('peak', 'В пик больше среднего в', 'раз')}</div></section>
+<section><h2>Себестоимость продуктов</h2><p class="note">Свой продукт: из чего состоит, сколько труда и энергии уходит.</p>${S.products.map((x, i) => { const p = 'products.' + i, r = R.products[i], row = (n, v) => (v ? `<tr><td>${n}</td><td>${money(v)}</td></tr>` : ''); return card('d' + x.id, esc(x.name), money(r.cost) + ' за ' + esc(x.unit), `<div class="fields">${T(p + '.name', 'Название')}${F(p + '.out', 'Выходит за раз', '', 'Сколько штук из одного замеса или партии.')}${T(p + '.unit', 'Единица', '')}</div><h3>Из чего</h3>${x.ingr.map((g, k) => `<div class="fields" style="border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px">${T(`${p}.ingr.${k}.name`, 'Материал')}${F(`${p}.ingr.${k}.qty`, 'Уходит', esc(g.unit))}${Q(`${p}.ingr.${k}.unit`, 'Мера', ['г', 'кг', 'мл', 'л', 'шт', 'м', 'м²'].map((u) => [u, u]))}${F(`${p}.ingr.${k}.pack`, 'В упаковке', esc(g.unit))}${F(`${p}.ingr.${k}.price`, 'Цена упаковки', esc(S.cur))}<p class="f"><small>${O(`g${i}-${k}`, num(g.pack) ? money(num(g.price) / num(g.pack) * num(g.qty)) : '')}</small></p><button type="button" class="del" data-del="${p}.ingr.${k}">Убрать</button></div>`).join('')}<button type="button" class="add" data-new="${p}.ingr">+ Материал</button><h3>Остальное на партию</h3><div class="fields">${F(p + '.loss', 'Брак и потери', '%')}${F(p + '.other', 'Упаковка и прочее', esc(S.cur))}${F(p + '.mins', 'Работа', 'мин')}${F(p + '.rate', 'Час работы стоит', esc(S.cur))}${F(p + '.kwh', 'Электричество', 'кВт·ч')}${F(p + '.share', 'Доля общих расходов', '%', 'Аренда, зарплаты и прочее, что должен покрыть этот продукт.')}${F(p + '.plan', 'Выпуск в месяц', esc(x.unit), 'Пусто: возьму из продаж.')}${F(p + '.markup', 'Наценка', '%')}${F(p + '.price', 'Моя цена', esc(S.cur))}</div>${O('pr' + i, `<table style="margin-top:12px">${row('Материалы и упаковка', r.mat)}${row('Работа', r.work)}${row('Электричество', r.el)}${row('Общие расходы', r.over)}<tr class="sum"><td>Себестоимость, ${esc(x.unit)}</td><td>${money(r.cost)}</td></tr><tr><td>Цена с наценкой ${esc(x.markup || 0)}%</td><td>${money(r.advise)}</td></tr>${r.price ? `<tr><td>Заработок с одной</td><td class="${r.gain < 0 ? 'neg' : 'pos'}">${money(r.gain)}</td></tr>` : ''}</table>${r.noPlan ? '<p class="note">Впишите выпуск в месяц, чтобы разделить общие расходы.</p>' : ''}`)}${tools(p)}`); }).join('')}<button type="button" class="add" data-new="products">+ Продукт</button><p class="note">В общих итогах у продуктов считаются только материалы: труд и электричество уже учтены в работниках и приборах.</p></section></div>`;
+}
+
+// ---------- Раздел «Итоги» ----------
+const NAMES = { day: 'в день', week: 'в неделю', month: 'в месяц', year: 'в год' };
+const part = () => (per === 'own' ? num(ndays) / 365 : 1 / PER[per]), perName = () => (per === 'own' ? `за ${esc(ndays || 0)} дн.` : NAMES[per]);
+const bars = (L) => { const m = Math.max(...L.map((x) => x[1]), 1); return [...L].filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div class="hb"><span>${n}</span><div><i style="width:${v / m * 100}%"></i></div><b>${money(v)}</b></div>`).join('') || '<p class="note">Пока ничего не вписано.</p>'; };
+const term = (m) => (m < 1 ? 'меньше месяца' : m < 24 ? `${fmt(m, 1)} мес.` : `${fmt(m / 12, 1)} г.`);
+function pathSvg(w) {
+  const n = Math.min(120, Math.max(12, R.payback ? Math.ceil(R.payback * 1.4 / 12) * 12 : 36)), c = R.cash / 12, L = Array.from({ length: n + 1 }, (_, i) => -R.own + c * i), lo = Math.min(...L, 0), hi = Math.max(...L, 0), h = 210, l = 8, X = (i) => l + i / n * (w - l * 2), Y = (v) => 16 + (hi - v) / (hi - lo || 1) * (h - 46), step = n <= 24 ? 6 : n <= 60 ? 12 : 24; let t = ''; for (let i = step; i <= n; i += step) t += `<text x="${X(i)}" y="${h - 6}" text-anchor="${i === n ? 'end' : 'middle'}">${i % 12 ? i + ' мес.' : i / 12 + (i / 12 < 5 ? ' г.' : ' л.')}</text>`;
+  return `<svg id="path" height="${h}" viewBox="0 0 ${w} ${h}" data-n="${n}" role="img" aria-label="Накопленные деньги по месяцам"><path d="M${l} ${Y(0)}H${w - l}" stroke="var(--soft)" stroke-width="1"/><text x="${l}" y="${Y(0) - 6}">вложения вернулись</text><path d="M${X(0)} ${Y(L[0])}L${X(n)} ${Y(L[n])}" stroke="var(--bar)" stroke-width="2" fill="none"/>${R.payback && R.payback <= n ? `<circle cx="${X(R.payback)}" cy="${Y(0)}" r="5" fill="var(--bar)" stroke="var(--bg)" stroke-width="2"/>` : ''}<g id="cur" hidden><path stroke="var(--soft)"/><circle r="4" fill="var(--bar)"/></g>${t}</svg><div class="tip" hidden></div>`;
+}
+function results() {
+  const k = part(), n = perName(), even = R.even, inc = R.rev + R.back, t = today(), end = new Date(t.getFullYear(), t.getMonth() + 12, 0), sch = schedule(R, S, end), months = Array.from({ length: 12 }, (_, i) => { const d = new Date(t.getFullYear(), t.getMonth() + i, 1); return [d.toLocaleDateString('ru-RU', { month: 'long', ...(d.getMonth() === 0 || !i ? { year: 'numeric' } : {}) }), sch.filter((s) => (s.when < t ? i === 0 : s.when.getMonth() === d.getMonth() && s.when.getFullYear() === d.getFullYear())).reduce((a, s) => a + s.sum, 0)]; }), mx = Math.max(...months.map((m) => m[1]), 1);
+  const ask = G.flatMap((g, i) => { const n = g.issues.filter((x) => x.k !== 'info').length; return n ? [`${S.floors[i].name}: замечаний по чертежу ${n}`] : []; }); const q = R.floors.reduce((s, f) => s + f.ask, 0); if (q) ask.push(`не указано электричество у предметов: ${q}`); if (R.en.use && !num(S.tariff)) ask.push('нет тарифа на электричество'); const np = S.floors.flatMap((f) => f.items).filter((i) => !isBuild(i.type) && i.type !== 'stairs' && !num(i.price)).length; if (np) ask.push(`без цены предметов: ${np}`); if (!R.rev) ask.push('не вписан доход'); const land = S.places.find((p) => p.unit === 'm2' && p.kind === 'land' && !num(p.area)); if (land) ask.push(`нет площади участка «${land.name}»`);
+  return `<div class="big"><div class="lead"><small>Остаётся ${n}</small><b>${money(R.cash * k)}</b><span>${R.cash >= 0 ? 'после всех выплат' : 'бизнес в минусе'}</span></div><div><small>Доход ${n}</small><b>${money(inc * k)}</b><span>${fmt(R.visits, 1)} посещений в рабочий день</span></div><div><small>Расход ${n}</small><b>${money(R.exp * k)}</b><span>${money(R.exp / 365)} каждый день</span></div></div>
+${ask.length ? `<div class="state warn">Итог неточный: ${esc(ask.join('; '))}.</div>` : ''}
+<div class="half"><section><h2>На что уходят деньги ${n}</h2>${bars(R.lines.map(([a, v]) => [a, v * k]))}<table><tr><td>Износ: отложить на замену</td><td>${money(R.wear * k)}</td></tr><tr class="sum"><td>Останется, если откладывать</td><td class="${R.net < 0 ? 'neg' : ''}">${money(R.net * k)}</td></tr></table></section>
+<section><h2>Чтобы открыться: ${money(R.invest)}</h2>${bars(R.start)}${num(S.loan.sum) ? `<p class="note">Из них кредит ${money(Math.min(R.invest, num(S.loan.sum)))}, своих ${money(R.own)}.</p>` : ''}</section></div>
+<h2>${R.payback ? `Вложения вернутся за ${term(R.payback)}` : R.own ? 'При таких цифрах вложения не вернутся' : 'Когда вернутся вложения'}</h2>${R.own ? `<div class="chart" id="pathbox"></div>` : '<p class="note">Впишите цены оборудования и доход.</p>'}
+<p class="note">${even === null ? (R.rev ? 'Расходники и налоги съедают весь доход: в ноль не выйти, сколько бы людей ни пришло.' : '') : R.visits ? `Чтобы выйти в ноль, нужно примерно ${Math.ceil(R.visits * even - 1e-6)} посещений в рабочий день, сейчас вписано ${fmt(R.visits, 1)}.` : `Чтобы выйти в ноль, нужно ${fmt(even * 100)}% от вписанных продаж.`}</p>
+<h2>Выплаты по месяцам</h2><p class="note">Только платежи с датой: видно, в каком месяце соберётся большая сумма.</p>${sch.length ? months.map(([a, v]) => `<div class="hb"><span>${a}</span><div>${v ? `<i style="width:${v / mx * 100}%"></i>` : ''}</div><b>${money(v)}</b></div>`).join('') : '<p class="note">Впишите даты платежей в «Расходах».</p>'}
+${db.list.length > 1 ? `<h2>Сравнение проектов</h2><div class="scroll"><table><tr><th>Проект</th><th>Открыться</th><th>Доход в месяц</th><th>Остаётся в месяц</th><th>Вернётся за</th></tr>${db.list.map((p) => { const r = p === S ? R : calculate(p), m = (v) => fmt(v) + ' ' + esc(p.cur); return `<tr><td>${esc(p.name)}</td><td>${m(r.invest)}</td><td>${m(r.rev / 12)}</td><td class="${r.cash < 0 ? 'neg' : ''}">${m(r.cash / 12)}</td><td>${r.payback ? term(r.payback) : '—'}</td></tr>`; }).join('')}</table></div>` : ''}`;
+}
+const viewSum = () => `<div class="row"><div class="seg">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц'], ['year', 'Год'], ['own', 'Свой срок']].map(([k, t]) => `<button type="button" data-per="${k}" aria-pressed="${per === k}">${t}</button>`).join('')}</div>${per === 'own' ? `<label class="num" style="width:130px"><input id="ndays" inputmode="decimal" value="${esc(ndays)}" aria-label="Сколько дней"><i>дней</i></label>` : ''}</div>
+<label class="f" style="max-width:520px"><span>А если людей придёт другое количество: <b>${O('flow', fmt(num(S.flow)))}%</b> от вписанного</span><input type="range" id="flow" data-p="flow" min="0" max="200" step="5" value="${esc(S.flow)}"></label><div data-o="res">${results()}</div>`;
+
+// ---------- Общая сборка ----------
+const VIEWS = { plan: viewPlan, cost: viewCost, energy: viewEnergy, income: viewIncome, sum: viewSum };
+const compute = () => { R = calculate(S); G = S.floors.map((f, i) => layout(f, S, i === 0)); };
+const planPx = () => Math.max(260, $('#box').clientWidth - 2) * zoom;
+function paint() { // чертёж и график: им нужна ширина экрана
+  const b = $('#box'), i = $('#iso'), c = $('#pathbox'); if (b) { const [x, y] = [b.scrollLeft, b.scrollTop]; b.innerHTML = planSvg(S.floors[fi], G[fi], planPx()); b.scrollLeft = x; b.scrollTop = y; } if (i) i.innerHTML = isoSvg(S.floors[fi], G[fi], Math.max(260, i.clientWidth - 2)); if (c) c.innerHTML = pathSvg(Math.max(260, c.clientWidth));
+}
+function headUp() {
+  $('#kpi').innerHTML = [['Чтобы открыться', money(R.invest)], ['Доход в месяц', money(R.rev / 12)], ['Расход в месяц', money(R.exp / 12)], ['Остаётся в месяц', money(R.cash / 12)]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('#proj').innerHTML = db.list.map((p, i) => `<option value="${i}"${i === db.cur ? ' selected' : ''}>${esc(p.name || 'Без названия')}</option>`).join(''); const n = G.reduce((s, g) => s + g.issues.filter((i) => i.k === 'err').length, 0); $('#badge').hidden = !n; $('#badge').textContent = n; $$('nav button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+}
+function all() { const f = document.activeElement?.id; fi = Math.min(fi, S.floors.length - 1); compute(); headUp(); $('#view').innerHTML = VIEWS[tab](); paint(); save(); commit(); if (f && f !== 'proj') document.getElementById(f)?.focus({ preventScroll: true }); }
+function patch() { // при вводе меняются только итоги, поля не трогаем
+  compute(); headUp(); const t = document.createElement('template'); t.innerHTML = VIEWS[tab](); const live = new Map($$('[data-o]', $('#view')).map((e) => [e.dataset.o, e])); for (const e of $$('[data-o]', t.content)) { const l = live.get(e.dataset.o); if (l && l.innerHTML !== e.innerHTML) l.innerHTML = e.innerHTML; } if (tab === 'plan') { $('#state').innerHTML = stateBox(G[fi]); $('#iss').innerHTML = issues(G[fi]); } paint(); save(); clearTimeout(commitT); commitT = setTimeout(commit, 700);
+}
+const go = (t) => { tab = t; all(); scrollTo(0, 0); };
+const use = (i) => { db.cur = i; S = db.list[i]; fi = 0; sel = null; zoom = 1; hist = []; last = ''; all(); };
+const itemAt = (d) => S.floors[fi].items.find((i) => i.id === d);
+const pick = (d) => { sel = d; if (view3) view3 = false; all(); if (innerWidth <= 900) $('#box').scrollIntoView({ block: 'start' }); };
+function spot(it, quiet) { const s = findSpot(S.floors[fi], it, S, fi === 0); if (s) { it.x = Math.round(s.x); it.y = Math.round(s.y); it.rot = s.rot; if (!quiet) toast('Место нашлось'); return true; } if (!quiet) toast(`Для «${it.name}» свободного места нет. Уберите что-нибудь или замените на меньшее.`); return false; }
+
+// ---------- Окно добавления ----------
+let draft = null, count = 1, swapId = null, back = null;
+const dlg = $('#dlg'), show = (h) => { dlg.innerHTML = `<div>${h}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, hd = (t) => `<div class="h"><h2>${t}</h2><button type="button" data-act="close">Закрыть</button></div>`;
+const catalog = (q = '') => { q = q.trim().toLowerCase(); return CAT.map(([g, L]) => { const M = L.filter((x) => !q || (x[1] + g).toLowerCase().includes(q)); return M.length ? `<h3>${g}</h3><div class="cat">${M.map((x) => `<button type="button" data-type="${x[0]}">${x[1]}<small>${x[2]} × ${x[3]} см</small></button>`).join('')}</div>` : ''; }).join('') || '<p class="note">Такого нет. Нажмите «Свой предмет».</p>'; };
+function choose() { show(`${hd(swapId ? 'На что заменить' : 'Что поставить')}<input id="find" placeholder="Найти" aria-label="Найти"><button type="button" class="main" style="width:100%;margin-top:10px" data-type="box">Свой предмет</button><div id="cat">${catalog()}</div><p class="note" style="margin-top:12px">Размеры типовые. Точные возьмите из паспорта оборудования.</p>`); }
+function ask() { // S временно подменяется черновиком, чтобы работали обычные поля
+  const t = draft, b = isBuild(t.type) || t.type === 'stairs', f = (k, l, u, h = '') => `<label class="f"><span>${l}</span><span class="num"><input id="q-${k}" data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(t[k])}"><i>${u}</i></span>${h ? `<small>${h}</small>` : ''}</label>`;
+  show(`${hd(swapId ? 'Замена' : 'Новый предмет')}<div class="fields"><label class="f wide"><span>Название</span><input id="q-name" data-q="name" maxlength="80" value="${esc(t.name)}"></label>${t.plan ? f('w', 'Ширина', 'см') + f('d', t.type === 'wall' ? 'Толщина' : 'Глубина', 'см') : f('qty', 'Количество', 'шт')}${b || !t.plan ? '' : f('h', 'Высота', 'см') + f('front', 'Нужно места спереди', 'см')}${t.type === 'wall' ? f('gate', 'Проём двери', 'см', 'Пусто, если двери нет.') + f('gateAt', 'Проём от края', 'см') : ''}${b ? '' : f('price', 'Цена одной штуки', esc(S.cur))}${b || !t.plan || swapId ? '' : `<label class="f"><span>Сколько таких</span><input id="q-count" inputmode="numeric" value="${count}"></label>`}
+${b ? '' : `<div class="ask wide"><p>Работает от электричества?</p><div class="seg"><button type="button" data-el="yes" aria-pressed="${t.el === 'yes'}">Да</button><button type="button" data-el="no" aria-pressed="${t.el === 'no'}">Нет</button></div>${t.el === 'yes' ? `<div class="fields" style="margin-top:10px">${f('kw', 'Мощность', 'кВт', 'С таблички на приборе.')}${f('hrs', 'Включён в день', 'ч')}</div>` : ''}</div>`}</div><div class="row"><button type="button" data-act="back">Назад</button><button type="button" class="main push" data-act="put">${swapId ? 'Заменить' : t.plan ? 'Поставить на чертёж' : 'Добавить'}</button></div>`);
+}
+function put() {
+  const fl = S.floors[fi]; if (draft.plan && (!num(draft.w) || !num(draft.d))) return toast('Впишите ширину и глубину'); if (draft.el === '' && !dlg.dataset.sure) { dlg.dataset.sure = 1; return toast('Ответьте, нужно ли электричество. Не знаете: нажмите ещё раз, ответите потом.'); }
+  if (swapId) { const i = fl.items.findIndex((x) => x.id === swapId), o = fl.items[i], n = { ...draft, x: o.x, y: o.y, rot: o.rot }; fl.items[i] = n; sel = n.id; dlg.close(); all(); toast(G[fi].issues.some((q) => q.k === 'err' && q.ids.includes(n.id)) ? 'Заменил, но здесь всё ещё не помещается' : 'Заменил'); return; }
+  const n = draft.plan ? Math.min(40, Math.max(1, Math.round(num($('#q-count')?.value || 1)))) : 1; let miss = 0;
+  for (let k = 0; k < n; k++) { const it = { ...clone(draft), id: id() }; if (it.plan) { const r = roomOf(fl), f = size(it); if (it.type === 'void') { it.x = r.w - f.w; it.y = 0; } else if (miss || !spot(it, true)) { miss++; it.x = Math.max(0, Math.round((r.w - f.w) / 2) + (miss - 1) * 15); it.y = Math.max(0, Math.round((r.h - f.h) / 2) + (miss - 1) * 15); } sel = it.id; } else open.add('i' + it.id); fl.items.push(it); }
+  dlg.close(); view3 = false; all(); if (draft.plan) { $('#box').scrollIntoView({ block: 'nearest' }); toast(miss ? `Не поместилось: ${miss} из ${n}. Смотрите красное на чертеже: уберите или замените лишнее.` : n > 1 ? `Поставил ${n} шт.` : 'Поставил на свободное место'); }
+}
+
+// ---------- События ----------
+const MAKE = { opens: newOpen, places: newPlace, pays: newPay, once: newOnce, sources: newSource, services: newService, products: newProduct, staff: newStaff, ingr: newIngr };
+const LET = { opens: 'o', places: 'p', pays: 'r', once: 'n', sources: 'g', services: 'v', products: 'd', staff: 's' };
+const acts = {
+  undo() { clearTimeout(commitT); const now = JSON.stringify(S); let s = now !== last ? last : hist.pop(); if (!s) return; S = db.list[db.cur] = JSON.parse(s); last = s; all(); toast('Отменил'); },
+  new() { const p = defaults(); p.name = 'Проект ' + (db.list.filter((x) => !x.example).length + 1); db.list.push(p); tab = 'plan'; use(db.list.length - 1); acts.rename(); },
+  dup() { const p = clone(S); p.name += ', копия'; p.example = false; db.list.push(p); use(db.list.length - 1); toast('Копия создана: меняйте и сравнивайте в «Итогах»'); },
+  example() { db.list.push(sample()); tab = 'plan'; use(db.list.length - 1); },
+  rename() { show(`${hd('Проект')}<div class="fields">${T('name', 'Название')}${Q('cur', 'Валюта', [['₴', '₴ гривна'], ['$', '$ доллар'], ['€', '€ евро']], 'wide')}</div><p class="note" style="margin-top:12px">Валюта меняет только значок: суммы не пересчитываются.</p><button type="button" class="main" data-act="close">Готово</button>`); },
+  drop() { show(`${hd('Удалить проект?')}<p>«${esc(S.name)}» удалится с этого устройства насовсем. Чтобы не потерять, сначала сохраните его в файл.</p><div class="row"><button type="button" data-act="save">Сохранить в файл</button><button type="button" class="del push" data-act="drop2">Удалить</button></div>`); },
+  drop2() { db.list.splice(db.cur, 1); if (!db.list.length) db.list.push(defaults()); dlg.close(); use(0); },
+  close() { dlg.close(); }, back() { choose(); },
+  save() { file('.json', JSON.stringify(S, null, 1), 'application/json'); }, open() { $('#file').click(); },
+  async copy() { const t = report(); try { await navigator.clipboard.writeText(t); toast('Итоги скопированы'); } catch { show(`${hd('Итоги')}<pre style="white-space:pre-wrap;user-select:text;font:inherit">${esc(t)}</pre>`); } },
+  ics() { const L = R.dues.filter((d) => d.next && d.per !== 'day'); if (!L.length) return toast('Сначала впишите даты платежей в «Расходах»'); file(', оплаты.ics', ics(L), 'text/calendar'); },
+  print() { const n = tab, w = 680; $('#print').innerHTML = `<h1>${esc(S.name)}</h1>${S.floors.map((f, i) => `<h2>${esc(f.name)}, ${fmt(G[i].area, 1)} м²</h2><div class="plan">${planSvg(f, G[i], w, false)}</div><table>${f.items.map((x, j) => `<tr><td>${j + 1}. ${esc(x.name)}</td><td>${x.plan ? `${esc(x.w)} × ${esc(x.d)} см` : esc(x.qty) + ' шт'}</td><td>${num(x.price) ? money(num(x.price)) : ''}</td></tr>`).join('')}</table>`).join('')}${results()}`; const c = $('#print #pathbox'); if (c) c.innerHTML = pathSvg(w); tab = n; print(); },
+  floor() { const p = S.floors.at(-1), f = newFloor({ name: 'Этаж ' + (S.floors.length + 1), W: p.W, D: p.D, H: p.H, opens: [], items: p.items.filter((i) => i.type === 'stairs' || i.type === 'void').map((i) => ({ ...clone(i), id: id() })) }); const had = p.items.some((i) => i.type === 'stairs'); if (!had) { const s = newItem('stairs'); fi = S.floors.length - 1; if (spot(s, true)) p.items.push(s); f.items.push({ ...clone(s), id: id() }); } S.floors.push(f); fi = S.floors.length - 1; sel = null; view3 = false; all(); toast(had ? 'Этаж добавлен, лестница на том же месте' : 'Этаж и лестница добавлены, лестницу можно передвинуть'); },
+  nofloor() { S.floors.splice(fi, 1); fi = 0; sel = null; all(); toast('Этаж удалён. Вернуть: кнопка ↶'); },
+  flat() { view3 = false; all(); }, iso() { view3 = true; all(); }, left() { yaw -= 0.4; paint(); }, right() { yaw += 0.4; paint(); },
+  in() { zoom = Math.min(5, zoom * 1.4); paint(); }, out() { zoom = Math.max(1, zoom / 1.4); paint(); },
+  add() { swapId = null; count = 1; choose(); }, addoff() { swapId = null; draft = newItem('box', { plan: false, name: 'Освещение', kw: '', hrs: '', w: '0', d: '0', front: '' }); delete dlg.dataset.sure; ask(); }, put,
+  more() { moreIss = !moreIss; $('#iss').innerHTML = issues(G[fi]); }, unsel() { sel = null; all(); },
+  turn() { const it = itemAt(sel), a = size(it); it.rot = (it.rot + 90) % 360; const b = size(it), r = roomOf(S.floors[fi]); it.x = Math.round(it.x + (a.w - b.w) / 2); it.y = Math.round(it.y + (a.h - b.h) / 2); if (b.w <= r.w) it.x = Math.min(Math.max(0, it.x), r.w - b.w); if (b.h <= r.h) it.y = Math.min(Math.max(0, it.y), r.h - b.h); all(); },
+};
+const file = (x, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = (S.name || 'проект').replace(/[\\/:*?"<>|]+/g, ' ').trim() + x; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const plainMoney = (v) => `${fmt(v)} ${S.cur}`;
+const report = () => `${S.name}\n\nЧтобы открыться: ${plainMoney(R.invest)}\n${R.start.map(([a, v]) => `  ${a}: ${plainMoney(v)}`).join('\n')}\n\nВ месяц\n  Доход: ${plainMoney(R.rev / 12)}\n${R.lines.filter((x) => x[1]).map(([a, v]) => `  ${a}: ${plainMoney(v / 12)}`).join('\n')}\n  Остаётся: ${plainMoney(R.cash / 12)}\n  Остаётся в день: ${plainMoney(R.cash / 365)}\n\nВложения вернутся: ${R.payback ? term(R.payback) : 'не вернутся при таких цифрах'}\n\nЭлектричество\n${R.floors.map((f) => `  ${f.name}: ${f.kw ? `${fmt(f.kw, 2)} кВт, ${fmt(f.day, 1)} кВт·ч в день` : 'затрат нет'}`).join('\n')}`;
+const ics = (L) => { const c = (t) => String(t).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' '), fold = (s) => { const o = []; let l = '', n = 0; for (const ch of s) { const b = new TextEncoder().encode(ch).length; if (n + b > 73) { o.push(l); l = ' '; n = 1; } l += ch; n += b; } o.push(l); return o.join('\r\n'); }, d8 = (d) => dayStr(d).replace(/-/g, ''), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const rule = (d) => { if (d.per === 'week') return 'FREQ=WEEKLY'; const day = parseDay(d.date).getDate(), m = MONTHS[d.per] || 1; return `FREQ=MONTHLY;INTERVAL=${m}` + (day > 28 ? `;BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join()};BYSETPOS=-1` : ''); };
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//biznes//RU', ...L.flatMap((d) => ['BEGIN:VEVENT', `UID:${d.path.replace(/\W/g, '-')}-${d8(d.next)}@biznes`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d8(d.next)}`, `RRULE:${rule(d)}${d.path === 'loan' ? `;COUNT=${Math.max(1, Math.round(num(S.loan.months)) - d.done)}` : ''}`, `SUMMARY:${c(`Оплатить: ${d.name}, ${plainMoney(d.sum)}`)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Оплата', 'TRIGGER:-P1D', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'; };
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!e.target.closest('#menu') || b) $('#menu').open = false; if (!b) return; const d = b.dataset, fl = S.floors[fi];
+  if (d.act) acts[d.act](); else if (d.tab) go(d.tab); else if (d.floor) { fi = +d.floor; sel = null; moreIss = false; all(); } else if (d.pick) pick(d.pick);
+  else if (d.set) { const [p, v] = d.set.split('='); set(S, p, v); all(); } else if (d.per) { per = d.per; all(); }
+  else if (d.new) { const k = d.new.split('.').at(-1), n = MAKE[k](k === 'places' ? { name: 'Участок земли', kind: 'land' } : k === 'pays' ? { name: 'Проверка оборудования', per: 'year' } : {}); get(S, d.new).push(n); if (LET[k]) open.add(LET[k] + n.id); all(); }
+  else if (d.del) { const k = d.del.split('.'), i = +k.pop(); const [x] = get(S, k.join('.')).splice(i, 1); if (k[0] === 'products' && k.length === 1) S.services.forEach((s) => { if (s.prod === x.id) s.prod = ''; }); all(); toast('Удалено. Вернуть: кнопка ↶'); }
+  else if (d.copy) { const k = d.copy.split('.'), i = +k.pop(), L = get(S, k.join('.')), n = { ...clone(L[i]), id: id() }; if (k.at(-1) === 'items' && n.plan) { if (!spot(n, true)) { n.x += 20; n.y += 20; toast('Для копии нет свободного места: передвиньте или уберите'); } sel = n.id; } if (LET[k.at(-1)]) open.add(LET[k.at(-1)] + n.id); if (k.at(-1) === 'items' && !n.plan) open.add('i' + n.id); L.splice(i + 1, 0, n); all(); }
+  else if (d.rm) { fl.items = fl.items.filter((i) => i.id !== d.rm); if (sel === d.rm) sel = null; all(); toast('Убрал. Вернуть: кнопка ↶'); }
+  else if (d.spot) { const it = itemAt(d.spot); sel = it.id; spot(it); all(); } else if (d.swap) { swapId = d.swap; choose(); }
+  else if (d.move) { const [x, y] = d.move.split(',').map(Number), it = itemAt(sel); it.x += x; it.y += y; all(); }
+  else if (d.paid) { get(S, d.paid).done++; all(); toast('Отметил, показываю следующую дату'); }
+  else if (d.same) { const [i, j] = d.same.split('.'), a = S.floors[i].items[j]; let n = 0; for (const f of S.floors) for (const x of f.items) if (x !== a && x.name === a.name) { Object.assign(x, { price: a.price, ship: a.ship, life: a.life, svc: clone(a.svc) }); n++; } all(); toast(n ? `Поставил ещё ${n} шт.` : 'Других с таким названием нет'); }
+  else if (d.type) { const o = swapId && itemAt(swapId); draft = newItem(d.type); if (o && o.type === d.type) draft = { ...clone(o), id: id() }; delete dlg.dataset.sure; ask(); }
+  else if (d.el) { draft.el = d.el; if (d.el === 'yes' && draft.hrs === '') draft.hrs = S.hours; ask(); $(`[data-el=${d.el}]`).focus(); }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target; if (t.id === 'find') { $('#cat').innerHTML = catalog(t.value); return; } if (t.id === 'q-count') { count = t.value; return; } if (t.dataset.q) { draft[t.dataset.q] = t.value; return; }
+  if (t.id === 'ndays') { ndays = t.value; patch(); return; } if (!t.dataset.p || t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date') return; set(S, t.dataset.p, t.value); patch();
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; if (t.id === 'proj') return use(+t.value); if (t.dataset.layer) { layers[t.dataset.layer] = t.checked; paint(); return; } const p = t.dataset.p; if (!p) return;
+  if (t.type === 'checkbox') set(S, p, t.checked); else if (t.type === 'date') { set(S, p, t.value); set(S, p.replace(/date$/, 'done'), 0); return patch(); } else if (t.tagName === 'SELECT') { set(S, p, t.value); if (/^sources\.\d+\.type$/.test(p)) set(S, p.replace('type', 'name'), { sun: 'Солнечные панели', wind: 'Ветряк', water: 'Мини-ГЭС', gen: 'Генератор', other: 'Источник' }[t.value]); if (/svc\.per$|\.per$/.test(p)) { const q = p.replace(/per$/, 'done'); if (get(S, q)) { const o = get(S, p.replace(/\.per$/, '')); o.date = ''; o.done = 0; toast('Период изменился: впишите ближайшую дату'); } } } else return; all();
+});
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.k; if (k) open[e.target.open ? 'add' : 'delete'](k); }, true);
+$('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (!isObj(d) || !Array.isArray(d.floors)) throw 0; db.list.push(normal(d)); use(db.list.length - 1); toast('Проект открыт'); } catch { toast('Это не файл бизнес-плана'); } });
+
+// перетаскивание: сам чертёж не перерисовывается, двигается предмет и обновляются проходы
+let drag = null, raf = 0;
+const at = (e) => { const s = $('#plan'), r = s.getBoundingClientRect(), v = s.viewBox.baseVal; return { x: v.x + (e.clientX - r.left) / r.width * v.width, y: v.y + (e.clientY - r.top) / r.height * v.height }; };
+$('#view').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#iso')) { drag = { spin: e.clientX }; $('#iso').setPointerCapture(e.pointerId); return; } const g = e.target.closest('#plan [data-i]'); if (!g || e.button) return; const it = S.floors[fi].items[g.dataset.i], p = at(e);
+  if (e.pointerType !== 'mouse' && it.id !== sel) return; drag = { it, g, dx: p.x - it.x, dy: p.y - it.y, ox: it.x, oy: it.y, sx: e.clientX, sy: e.clientY, moved: false }; $('#box').setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') e.preventDefault();
+});
+// выбранный предмет тащится, а не прокручивает страницу
+$('#view').addEventListener('touchstart', (e) => { if (e.touches.length === 1 && e.target.closest('#plan .sel')) e.preventDefault(); }, { passive: false });
+$('#view').addEventListener('pointermove', (e) => {
+  if (!drag) { hover(e); return; } if ('spin' in drag) { yaw += (e.clientX - drag.spin) * -0.01; drag.spin = e.clientX; cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); return; }
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return; drag.moved = true; const p = at(e), { it } = drag, fl = S.floors[fi], r = roomOf(fl), f = size(it), u = +$('#plan').dataset.u, near1 = Math.max(6, 7 * u);
+  const snap = (v, me, len, k, s) => { let best = Math.round(v / 5) * 5, d = near1; const t = [0, len - me]; for (const o of fl.items) if (o !== it && o.plan) { const q = foot(o); t.push(q[k] + q[s], q[k] - me, q[k], q[k] + q[s] - me); } for (const c of t) if (Math.abs(c - v) < d) { d = Math.abs(c - v); best = c; } return Math.round(best); };
+  it.x = snap(p.x - drag.dx, f.w, r.w, 'x', 'w'); it.y = snap(p.y - drag.dy, f.h, r.h, 'y', 'h'); drag.g.setAttribute('transform', `translate(${it.x} ${it.y})`); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const s = $('#plan'); if (!s) return; G[fi] = layout(fl, S, fi === 0); $('.un', s).innerHTML = under(G[fi]); $('.zo', s).innerHTML = zonesSvg(fl, u); $('.ov', s).innerHTML = over(fl, G[fi], u); });
+});
+const drop = (e) => { if (!drag) return; const d = drag; drag = null; if ('spin' in d) return; if (e.type === 'pointercancel') { d.it.x = d.ox; d.it.y = d.oy; } cancelAnimationFrame(raf); if (d.moved) { sel = d.it.id; all(); } else if (sel !== d.it.id) { sel = d.it.id; all(); } };
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+$('#view').addEventListener('click', (e) => { const s = e.target.closest('#plan'); if (!s) return; const g = e.target.closest('[data-i]'), n = g ? S.floors[fi].items[g.dataset.i].id : null; if (n !== sel) { sel = n; all(); } });
+document.addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName) || dlg.open) return; if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); acts.undo(); return; } if (tab !== 'plan' || !sel || !itemAt(sel)) return; const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key], it = itemAt(sel); if (m) { e.preventDefault(); it.x += m[0]; it.y += m[1]; all(); } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) acts.turn(); else if (e.key === 'Delete' || e.key === 'Backspace') { S.floors[fi].items = S.floors[fi].items.filter((i) => i !== it); sel = null; all(); toast('Убрал. Вернуть: кнопка ↶'); } });
+function hover(e) { const s = e.target.closest?.('#path'), c = $('#cur'), t = $('#pathbox .tip'); if (!c || !t) return; if (!s) { c.setAttribute('hidden', ''); t.hidden = true; return; } const r = s.getBoundingClientRect(), n = +s.dataset.n, i = Math.min(n, Math.max(0, Math.round((e.clientX - r.left - 8) / (r.width - 16) * n))), x = 8 + i / n * (r.width - 16), v = -R.own + R.cash / 12 * i; c.removeAttribute('hidden'); $('path', c).setAttribute('d', `M${x} 12V${r.height - 24}`); const a = -R.own, z = a + R.cash / 12 * n, lo = Math.min(a, z, 0), hi = Math.max(a, z, 0); $('circle', c).setAttribute('cx', x); $('circle', c).setAttribute('cy', 16 + (hi - v) / (hi - lo || 1) * (r.height - 46)); t.hidden = false; t.textContent = `${i}-й месяц: ${plainMoney(v)}`; t.style.left = Math.min(r.width - t.offsetWidth, Math.max(0, x - t.offsetWidth / 2)) + 'px'; }
+let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; paint(); } });
+dlg.addEventListener('close', () => { swapId = null; all(); });
+
+// ---------- Пример ----------
+function sample() {
+  const m = today(), on = (a, b) => dayStr(new Date(m.getFullYear(), m.getMonth() + a, b)), I = (t, x, y, rot, o = {}) => newItem(t, { x, y, rot, ...(TYPES[t].kw ? { el: 'yes' } : { el: 'no' }), ...o });
+  const svc = { sum: '1200', per: 'year', date: on(4, 12), done: 0 }, f1 = newFloor({ W: '12', D: '9', opens: [newOpen({ at: '540', w: '120' }), newOpen({ kind: 'win', wall: '1', at: '150', w: '300' }), newOpen({ kind: 'win', wall: '1', at: '700', w: '300' })], items: [
+    ...[60, 200, 340, 480].map((x) => I('run', x, 20, 0, { price: '95000', ship: '2500', load: '50', svc: clone(svc) })), I('bike', 640, 20, 0, { price: '38000' }), I('bike', 740, 20, 0, { price: '38000' }),
+    I('stairs', 1100, 20, 0, { price: '' }), I('cash', 780, 770, 180, { price: '32000' }), I('sofa', 40, 790, 180, { price: '18000' }), I('block', 0, 440, 270, { price: '72000', svc: clone(svc) }), I('block', 0, 620, 270, { price: '72000', svc: clone(svc) }), I('bench', 400, 460, 0, { price: '24000' }), I('legp', 615, 440, 0, { price: '88000' }),
+    I('box', 0, 0, 0, { name: 'Свет и вентиляция', plan: false, qty: '1', el: 'yes', kw: '1,5', hrs: '12', price: '45000', w: '0', d: '0', front: '' })] });
+  const f2 = newFloor({ name: 'Этаж 2', W: '12', D: '6', opens: [newOpen({ kind: 'win', wall: '3', at: '300', w: '400' })], items: [I('stairs', 1100, 20, 0), I('wall', 380, 0, 270, { name: 'Перегородка', w: '600', gate: '100', gateAt: '250' }), ...[0, 120].map((x) => I('lock', x, 0, 0, { price: '14000' })), I('lbench', 120, 200, 0, { price: '3500' }), I('shower', 0, 510, 180, { price: '22000' }), I('shower', 95, 510, 180, { price: '22000' }), I('boiler', 325, 545, 180, { price: '16000' }), I('dumb', 480, 0, 0, { price: '54000' }), I('rack', 780, 0, 0, { price: '46000' }), ...[500, 620, 740].map((x) => I('mat', x, 400, 0, { price: '900' }))] });
+  return normal({ ...defaults(), example: true, name: 'Тренажёрный зал (пример)', tariff: '10', taxRev: '5', fee: '1,5', reserve: '2', floors: [f1, f2], places: [newPlace({ sum: '250', unit: 'm2', deposit: '45000', date: on(1, 1) })], staff: [newStaff({ qty: '2', sum: '18000', tax: '22' }), newStaff({ name: 'Уборка', sum: '8000' })], pays: [newPay({ name: 'Проверка оборудования фирмой', sum: '12000', per: 'year', date: on(3, 15) }), newPay({ name: 'Интернет', sum: '400', date: on(1, 10) }), newPay({ name: 'Реклама', sum: '6000', date: on(1, 5) }), newPay({ name: 'Огнетушители и пожарный осмотр', sum: '3000', per: 'half', date: on(2, 20) })], once: [newOnce({ name: 'Ремонт', sum: '180000' }), newOnce({ name: 'Вывеска и документы', sum: '35000' })], sources: [newSource({ kw: '0,55', qty: '12', price: '9500' })], products: [newProduct({ id: 'shake', name: 'Протеиновый коктейль', price: '90', mins: '3', rate: '110', other: '4', ingr: [newIngr({ name: 'Протеин', qty: '30', pack: '1000', price: '900' }), newIngr({ name: 'Молоко', qty: '250', unit: 'мл', pack: '900', price: '48' })] })], services: [newService({ count: '12', price: '200' }), newService({ kind: 'sub', name: 'Абонемент на месяц', count: '130', price: '1100' }), newService({ kind: 'prod', name: 'Коктейли', count: '10', prod: 'shake' })] });
+}
+
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.list) && d.list.length) { db.list = d.list.filter(isObj).map(normal); db.cur = Math.min(d.cur | 0, db.list.length - 1); } } catch { /* начинаем с примера */ }
+if (!db.list.length) db.list = [sample()];
+use(Math.max(0, db.cur));
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
