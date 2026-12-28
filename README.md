@@ -16,7 +16,7 @@
 
 Проверка формул и проходов: `node biznes/test.js`.
 
-Фото и описания товаров читает ИИ прямо на устройстве: [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0). Сам предмет узнаёт [TinyCLIP](https://github.com/wkcn/TinyCLIP) (MIT) через [ONNX Runtime](https://onnxruntime.ai) (MIT), модель сжата до 45 МБ. Файлы лежат в `biznes/ai/`. Они скачиваются один раз, когда понадобятся, и работают только с сайта, не из файла на диске. Если меняются файлы в `biznes/ai/`, поднимите номер `biznes-ai-1` в `biznes/sw.js` и `biznes/index.html`.
+Скриншот или текст можно кинуть целиком: программа отличает объявление о помещении, список расходов и товар и раскладывает всё по разделам (`parsePlace`, `parseList`, `parseSpec`). Фото и описания читает ИИ прямо на устройстве: [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0). Сам предмет узнаёт [TinyCLIP](https://github.com/wkcn/TinyCLIP) (MIT) через [ONNX Runtime](https://onnxruntime.ai) (MIT), модель сжата до 45 МБ. Файлы лежат в `biznes/ai/`. Они скачиваются один раз, когда понадобятся, и работают только с сайта, не из файла на диске. Если меняются файлы в `biznes/ai/`, поднимите номер `biznes-ai-1` в `biznes/sw.js` и `biznes/index.html`.
 
 # Монтаж
 

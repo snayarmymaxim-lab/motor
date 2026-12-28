@@ -1,7 +1,7 @@
 // Проверка расчёта на примерах, посчитанных вручную: node biznes/test.js
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script id="calc">([\s\S]*?)<\/script>/)[1];
-const names = 'calculate,defaults,layout,findSpot,newItem,newFloor,newOpen,newPlace,newStaff,newPay,newSource,newService,newProduct,newIngr,nth,dayStr,schedule,local,size,TYPES,newUtil,parseSpec';
+const names = 'calculate,defaults,layout,findSpot,newItem,newFloor,newOpen,newPlace,newStaff,newPay,newSource,newService,newProduct,newIngr,nth,dayStr,schedule,local,size,TYPES,newUtil,parseSpec,isAd,parsePlace,parseList,isList,priceIn';
 const M = new Function(src + `;return {${names}}`)();
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, `${a} != ${b}`);
 const P = (o = {}) => ({ ...M.defaults(), services: [], places: [], ...o });
@@ -77,5 +77,17 @@ const kinds = (R) => R.issues.map((i) => i.kind);
   o = M.parseSpec('Беговая дорожка T600\n45 000 грн\nМощность 3 л.с.\nДлина 205 см\nШирина 89 см\nВысота 142 см\nРазмер полотна 150х52 см'); assert.deepEqual([o.type, o.kw, o.w, o.d, o.h], ['run', 2.21, 89, 205, 142]);
   o = M.parseSpec('Кофемашина\nот 899 грн/мес\n12 платежей × 1 250 грн\n14 999 грн\n1450 Вт'); assert.deepEqual([o.price, o.kw], [14999, 1.45]);
   o = M.parseSpec('Холодильник RB38\nЭнергопотребление 320 кВт·ч/год'); near(o.kw * 24 * 365, 320, 5);
+}
+{ // объявление о помещении: площадь, этажи, цена, условия; сбой в одной цифре исправляется по общей площади
+  const ad = (n) => `ОРЕНДА СКЛАДСЬКО-ВИРОБНИЧОГО ПРИМІЩЕННЯ 1050 м²\nКиївська область, Макарівський район,\n• Загальна площа — 1050 м²\n• 1-й поверх — складський бокс 500 м? 250 м² з рампою\n• 2-й поверх — ${n} м²\n• Електропостачання — три фази\n• Власна свердловина та водопостачання\n• Близько 1 га асфальтованої території\n• 10 $/м² на місяць або 450 грн/м? на місяць`;
+  for (const [n, w] of [[300, 0], [500, 1]]) { const o = M.parsePlace(ad(n)); assert(M.isAd(ad(n)) && !M.isList(ad(n))); assert.deepEqual([o.area, o.land, o.mode, o.floors.map((f) => f.area), o.floors[0].parts.map((p) => [p.v, p.ramp]), o.warn.length], [1050, 10000, 'rent', [750, 300], [[500, false], [250, true]], w]); for (const f of o.floors) near(f.W * f.D, f.area); const p = M.priceIn(o, '₴'); assert.deepEqual([p.v, p.m2, M.priceIn(o, '$').v], [450, true, 10]); assert.equal(o.addr, 'Київська область, Макарівський район'); assert(o.notes.includes('три фазы, 380 В') && o.notes.includes('своя скважина')); }
+  let o = M.parsePlace('Сдам помещение под магазин 85 м², ул. Крещатик 10\nПервый этаж, потолки 3,2 м\n25 000 грн/мес, коммунальные отдельно\nЗалог за 1 месяц, комиссия 50%\nМощность 15 кВт'); assert.deepEqual([o.area, o.ceil, o.kw, o.deposit.months, o.fee, o.addr, M.priceIn(o, '₴').v, M.priceIn(o, '₴').m2], [85, 3.2, 15, 1, 50, 'ул. Крещатик 10', 25000, false]);
+  o = M.parsePlace('Продаж земельної ділянки 12 соток, Бучанський район\nЦіна 18 000 $'); assert.deepEqual([o.kind, o.mode, o.land, M.priceIn(o, '$').v], ['land', 'buy', 1200, 18000]);
+  o = M.parsePlace('Продам здание 2-этажное 400 м2, 120 000 $'); assert.deepEqual(o.floors.map((f) => f.area), [200, 200]);
+}
+{ // список расходов раскладывается по разделам
+  const L = M.parseList('Аренда 25 000 грн в месяц\n2 администратора по 18000\nБеговая дорожка 3 шт по 95 000 грн\nИнтернет 400 грн\nРеклама - 6 000 в месяц\nРемонт 180 тыс\nПроверка тренажеров мастером 12000 в год\nАбонемент 1100 грн');
+  assert.deepEqual(L.map((x) => [x.to, x.sum, x.qty, x.per]), [['places', 25000, 1, 'month'], ['staff', 18000, 2, 'month'], ['items', 95000, 3, 'month'], ['utils', 400, 1, 'month'], ['pays', 6000, 1, 'month'], ['once', 180000, 1, 'month'], ['pays', 12000, 1, 'year'], ['services', 1100, 1, 'month']]);
+  for (const t of ['Обогреватель\n5 499 грн\nДоставка от 99 грн\n4000 Вт', 'Кофемашина\n14 999 грн\nот 899 грн/мес\nУстановка 500 грн\nДоставка 99 грн']) assert(!M.isAd(t) && !M.isList(t));
 }
 console.log('Все проверки прошли');
