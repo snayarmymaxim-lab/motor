@@ -1,7 +1,7 @@
 // Проверка расчёта на примерах, посчитанных вручную: node biznes/test.js
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script id="calc">([\s\S]*?)<\/script>/)[1];
-const names = 'calculate,defaults,layout,findSpot,newItem,newFloor,newOpen,newPlace,newStaff,newPay,newSource,newService,newProduct,newIngr,nth,dayStr,schedule,local,size,TYPES';
+const names = 'calculate,defaults,layout,findSpot,newItem,newFloor,newOpen,newPlace,newStaff,newPay,newSource,newService,newProduct,newIngr,nth,dayStr,schedule,local,size,TYPES,newUtil,parseSpec';
 const M = new Function(src + `;return {${names}}`)();
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, `${a} != ${b}`);
 const P = (o = {}) => ({ ...M.defaults(), services: [], places: [], ...o });
@@ -26,7 +26,7 @@ const kinds = (R) => R.issues.map((i) => i.kind);
 }
 { // себестоимость: 1000 г по 50, уходит 500 г, потери 10%, 10 штук; полчаса по 100
   const p = M.newProduct({ id: 'a', out: '10', loss: '10', mins: '30', rate: '100', markup: '100', price: '20', ingr: [M.newIngr({ qty: '500', pack: '1000', price: '50' })] }), r = M.calculate(P({ products: [p] })).products[0]; near(r.mat, 2.75); near(r.cost, 7.75); near(r.advise, 15.5); near(r.gain, 12.25);
-  const R = M.calculate(P({ products: [p], services: [M.newService({ kind: 'prod', prod: 'a', count: '10' })] })); near(R.rev, 10 * 20 * 365); near(R.lines[6][1], 10 * 2.75 * 365);
+  const R = M.calculate(P({ products: [p], services: [M.newService({ kind: 'prod', prod: 'a', count: '10' })] })); near(R.rev, 10 * 20 * 365); near(R.lines[7][1], 10 * 2.75 * 365);
 }
 { // кредит 1200 на 12 месяцев без процентов; с 12% годовых платёж 106,62
   near(M.calculate(P({ loan: { sum: '1200', rate: '', months: '12' } })).loan, 100); near(M.calculate(P({ loan: { sum: '1200', rate: '12', months: '12' } })).loan, 106.6185, 1e-3);
@@ -58,5 +58,24 @@ const kinds = (R) => R.issues.map((i) => i.kind);
 }
 { // автоподбор: зал 6 × 6 наполняется дорожками без ошибок, пока есть место, потом честно отказывает
   const f = room(6, 6, []); let n = 0; for (; n < 30; n++) { const it = M.newItem('run', { el: 'no' }), s = M.findSpot(f, it, P(), true); if (!s) break; f.items.push({ ...it, ...s }); const bad = M.layout(f, P()).issues.filter((i) => i.k !== 'info'); assert.deepEqual(bad.map((i) => i.t), []); } assert(n >= 4 && n < 12, 'дорожек ' + n);
+}
+{ // соседние дорожки по норме (50 см) не считаются теснотой, ближе нормы считаются
+  const row = (g) => room(8, 6, [M.newItem('run', { x: 200, y: 0, el: 'no' }), M.newItem('run', { x: 290 + g, y: 0, el: 'no' })]); assert.deepEqual(M.layout(row(50), P()).issues.map((i) => i.t), []); assert(kinds(M.layout(row(40), P())).includes('zone'));
+}
+{ // два тренажёра спина к спине вплотную: замечаний нет; если сзади нужно место, замечание есть
+  const two = (back) => room(8, 8, [M.newItem('block', { x: 300, y: 200, rot: 180, back, el: 'no' }), M.newItem('block', { x: 300, y: 360, rot: 0, el: 'no' })]); assert.deepEqual(M.layout(two(''), P()).issues.map((i) => i.t), []); assert.match(M.layout(two('40'), P()).issues[0].t, /сзади нужно 40 см, а есть 0 см/);
+}
+{ // коммуналка: 10 м³ по 30 + абонплата 20; душ 50 л × 20 человек; отопление 40 за м² 6 месяцев; мусор 600
+  const S = P({ floors: [room(5, 4, [])], services: [M.newService({ count: '20', price: '0' })], utils: [M.newUtil({ qty: '10', tariff: '30', fee: '20', date: '2027-01-10' }), M.newUtil({ how: 'person', litres: '50', tariff: '30' }), M.newUtil({ how: 'm2', tariff: '40', months: '6' }), M.newUtil({ how: 'fix', tariff: '600' })] }), R = M.calculate(S);
+  near(R.utils[0].year, 320 * 12); near(R.utils[1].year, 365 * 30); near(R.utils[2].year, 20 * 40 * 6); near(R.utils[3].year, 7200); near(R.exp, 3840 + 10950 + 4800 + 7200); near(R.dues[0].sum, 320);
+}
+{ // описание товара: берётся нужное, лишнее пропускается
+  let o = M.parseSpec('Электробатарея Тепло 4 кВ\nНапряжение 220 В, сила тока 18,2 А\nРазмеры 1200х80х450 мм\nЦена 5 499 грн'); assert.deepEqual([o.type, o.kw, o.volt, o.amp, o.w, o.d, o.h, o.price], ['heat', 4, 220, 18.2, 120, 8, 45, 5499]);
+  o = M.parseSpec('Обогреватель\n220 В\n10 А'); assert.deepEqual([o.kw, o.from.kw], [2.2, 'va']); near(M.parseSpec('Станок\n380 В\n10 А').kw, 6.58);
+  o = M.parseSpec('Обогреватель 4 кВт\n220 В, 5 А'); assert.match(o.warn[0], /не сходится/);
+  o = M.parseSpec('Конвектор Atlantic\nПотужність: 2000 Вт\nГабарити (ВхШхГ): 451x810x98 мм\n4 299 ₴ 3 599 ₴\nДоставка 99 грн'); assert.deepEqual([o.kw, o.w, o.d, o.h, o.price], [2, 81, 9.8, 45.1, 3599]);
+  o = M.parseSpec('Беговая дорожка T600\n45 000 грн\nМощность 3 л.с.\nДлина 205 см\nШирина 89 см\nВысота 142 см\nРазмер полотна 150х52 см'); assert.deepEqual([o.type, o.kw, o.w, o.d, o.h], ['run', 2.21, 89, 205, 142]);
+  o = M.parseSpec('Кофемашина\nот 899 грн/мес\n12 платежей × 1 250 грн\n14 999 грн\n1450 Вт'); assert.deepEqual([o.price, o.kw], [14999, 1.45]);
+  o = M.parseSpec('Холодильник RB38\nЭнергопотребление 320 кВт·ч/год'); near(o.kw * 24 * 365, 320, 5);
 }
 console.log('Все проверки прошли');
