@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async onload="initTelegram()"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body { font-family: -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  h1 { position: fixed; top: 26px; left: 0; right: 0; text-align: center;
+       font-weight: 300; font-size: 18px; letter-spacing: .5px; color: #f3dfe4; }
+  h1 i { display: inline-block; width: 1px; height: 18px; margin-left: 4px;
+         background: #ff9dbb; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #panel { position: fixed; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom));
+           max-width: 560px; margin: 0 auto; background: #0c0e13; border: 1px solid #1d2029;
+           border-radius: 14px; overflow: hidden; }
+  #bar { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 11px;
+         border-bottom: 1px solid #1d2029; color: #6d7280; font: 11px ui-monospace, Menlo, Consolas, monospace; }
+  #bar b { width: 9px; height: 9px; border-radius: 50%; }
+  #bar span { flex: 1; margin-left: 6px; }
+  #bar button { width: 38px; height: 38px; border: 0; background: none; color: #8a8f9c; font-size: 18px; }
+  #code { height: 135px; overflow: hidden; }
+  #lines { font: 11px/15px ui-monospace, Menlo, Consolas, monospace; color: #c3c8d4; white-space: pre; }
+  #lines div { padding-left: 38px; position: relative; }
+  #lines div::before { content: attr(data-n); position: absolute; left: 0; width: 24px;
+                       text-align: right; color: #3f4451; }
+  #lines .on { background: #161a26; }
+  #lines .on::before { color: #aab0be; }
+  .k { color: #ec6a9c; } .f { color: #6cb6f5; } .n { color: #f0a35e; } .s { color: #93d18a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<h1><span id="title"></span><i></i></h1>
+<div id="panel">
+  <div id="bar"><b style="background:#ee5c54"></b><b style="background:#e8b02e"></b><b style="background:#35c04a"></b>
+    <span>bloom.py — main()</span><button id="close" aria-label="Закрыть код">✕</button></div>
+  <div id="code"><div id="lines"></div></div>
+</div>
+<script>
+// ===== МОЖНО МЕНЯТЬ =====
+const TITLE = "для тебя:";      // надпись сверху
+const WORD = "для*тебя*";       // из этих букв состоит цветок
+const SHOW_CODE = true;         // false - убрать панель с кодом
+// ========================
+
+const LAYERS = [[3, .30], [4, .46], [5, .64], [5, .83], [6, 1]];
+const LOOP = 15, FALL = 10.6, PITCH = 0.95;
+const CW = 4.3, CH = 6.5;
+const NOISE = "~=+-:,;";
+const CHARS = [...new Set(WORD + NOISE)];
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+const glow = document.createElement("canvas"), gctx = glow.getContext("2d");
+const atlas = document.createElement("canvas");
+const panel = document.getElementById("panel");
+document.getElementById("title").textContent = TITLE;
+
+function initTelegram() {
+  const app = window.Telegram && window.Telegram.WebApp;
+  if (!app) return;
+  app.ready();
+  app.expand();
+  try { app.setHeaderColor("#000000"); app.setBackgroundColor("#000000"); } catch (e) {}
+}
+
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const mix = (a, b, k) => a + (b - a) * k;
+
+const STOPS = [[0, 28, 0, 12], [.35, 150, 12, 75], [.6, 240, 45, 135], [.8, 255, 150, 205], [1, 255, 250, 252]];
+const COLORS = [];
+for (let n = 0; n < 32; n++) {
+  const s = n / 31, j = Math.max(1, STOPS.findIndex(q => s <= q[0])), a = STOPS[j - 1], b = STOPS[j];
+  const k = (s - a[0]) / (b[0] - a[0]);
+  COLORS.push(`rgb(${[1, 2, 3].map(q => Math.round(mix(a[q], b[q], k)))})`);
+}
+COLORS.push("#ffd84a");
+const YELLOW = 32;
+
+let W, H, dpr, cols, rows, centerY, radius, sw, sh, zb, sb;
+function resize() {
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  cols = Math.ceil(W / CW); rows = Math.ceil(H / CH);
+  glow.width = cols; glow.height = rows;
+  zb = new Float32Array(cols * rows); sb = new Float32Array(cols * rows);
+  const bottom = panel.hidden ? H - 20 : panel.getBoundingClientRect().top - 6;
+  radius = Math.min(W * .40, (bottom - 70) * .43, 260);
+  centerY = Math.max(70 + radius, bottom - radius * 1.12);
+  // заранее рисуем все буквы всех цветов, чтобы на телефоне не тормозило
+  sw = Math.ceil((CW + 2) * dpr); sh = Math.ceil((CH + 2) * dpr);
+  atlas.width = sw * CHARS.length; atlas.height = sh * COLORS.length;
+  const a = atlas.getContext("2d");
+  a.font = `bold ${7 * dpr}px ui-monospace, Menlo, Consolas, monospace`;
+  a.textAlign = "center"; a.textBaseline = "middle";
+  COLORS.forEach((c, y) => { a.fillStyle = c;
+    CHARS.forEach((ch, x) => a.fillText(ch, (x + .5) * sw, (y + .5) * sh)); });
+}
+
+// точки цветка: x, y, z, нормаль (3 числа), яркость
+function build(bloom) {
+  const out = [];
+  LAYERS.forEach(([k, length], layer) => {
+    const tilt = mix(.06, .20 + layer * .235, bloom), curl = mix(.05, .35 + layer * .10, bloom);
+    const size = length * mix(.45, 1, bloom), half = Math.PI / k * 1.1;
+    const nu = Math.round(14 + 40 * length), nv = Math.round(18 + 50 * length);
+    for (let i = 0; i < k; i++) {
+      const phi = 2 * Math.PI * i / k + layer * .9;
+      for (let a = 1; a <= nu; a++) for (let b = 0; b <= nv; b++) {
+        const u = a / nu, v = 2 * b / nv - 1, s = u * size * (1 - .22 * v ** 4);
+        const g = tilt + curl * u * u, r = s * Math.sin(g) + .03, z = s * Math.cos(g) - .35 * bloom;
+        const f = phi + v * half * Math.sin(Math.PI * (.12 + .5 * u)), q = g + 2 * curl * u * u;
+        const cf = Math.cos(f), sf = Math.sin(f), nr = -Math.cos(q);
+        out.push(r * cf, r * sf, z, nr * cf, nr * sf, Math.sin(q), (.1 + 1.05 * u ** 1.8) * (.85 + .15 * v));
+      }
+    }
+  });
+  for (let n = 0; n < 14; n++) {
+    const f = n * 2.4, r = .012 * n ** .6 * bloom;
+    out.push(r * Math.cos(f), r * Math.sin(f), .12 - .1 * bloom, 0, 0, 1, 2);
+  }
+  return new Float32Array(out);
+}
+
+let points = null, pointsBloom = -1;
+function flower(t) {
+  const bloom = ease((t - .7) / 4.3);
+  if (bloom !== pointsBloom) { points = build(bloom); pointsBloom = bloom; }
+  const yaw = t * .45, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(PITCH), sp = Math.sin(PITCH);
+  const scale = radius * .98 * ease(t / 1.5);
+  zb.fill(9);
+  for (let i = 0; i < points.length; i += 7) {
+    const x = points[i] * cy - points[i + 1] * sy, y = points[i] * sy + points[i + 1] * cy, z = points[i + 2];
+    const depth = -(y * cp + z * sp), zoom = scale / (1 + .25 * depth);
+    const c = Math.floor((W / 2 + x * zoom) / CW), r = Math.floor((centerY - (z * cp - y * sp) * zoom) / CH);
+    if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+    const id = r * cols + c;
+    if (depth >= zb[id]) continue;
+    zb[id] = depth;
+    const br = points[i + 6];
+    if (br === 2) { sb[id] = 2; continue; }
+    let nx = points[i + 3] * cy - points[i + 4] * sy, ny = points[i + 3] * sy + points[i + 4] * cy, nz = points[i + 5];
+    let light = nx * -.62 + ny * .38 + nz * .69;
+    if (ny * cp + nz * sp < 0) light = -light;
+    sb[id] = br * (.2 + .9 * Math.max(0, light));
+  }
+  const cells = [];
+  for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) {
+    const id = r * cols + c, d = zb[id], s = sb[id];
+    if (d === 9 || s < .08) continue;
+    if (d - Math.min(zb[id - 1], zb[id + 1], zb[id - cols], zb[id + cols]) > .085) continue;
+    cells.push([(c + .5) * CW, (r + .5) * CH, WORD[(c + r * 3) % WORD.length],
+                s === 2 ? YELLOW : Math.min(31, Math.floor(s * 31)), 1]);
+  }
+  return cells;
+}
+
+let parts = null;
+function dissolve(t, dt) {
+  if (!parts) parts = flower(FALL).map(p => ({ x: p[0], y: p[1], ch: p[2], color: p[3],
+    vx: Math.random() * 14, ax: 25 + Math.random() * 75, phase: Math.random() * 6.28, life: .8 + Math.random() * 2.4 }));
+  const cells = [];
+  for (const p of parts) {
+    p.vx += p.ax * dt; p.x += p.vx * dt; p.y += Math.sin(t * 3 + p.phase) * 18 * dt; p.life -= dt;
+    if (p.life <= 0 || p.x > W + 5) continue;
+    if (p.life < 1.8 && Math.random() < .1) p.ch = NOISE[Math.floor(Math.random() * NOISE.length)];
+    cells.push([p.x, p.y, p.ch, p.color, Math.min(1, p.life)]);
+  }
+  return cells;
+}
+
+const INDEX = Object.fromEntries(CHARS.map((c, i) => [c, i]));
+function draw(cells) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  gctx.clearRect(0, 0, cols, rows);
+  for (const [x, y, , color, a] of cells) if (color > 17) {
+    gctx.globalAlpha = a * (color === YELLOW ? .13 : (color - 17) / 14 * .17);
+    gctx.fillStyle = color === YELLOW ? "#ffc020" : "#ff2f92";
+    gctx.fillRect(Math.floor(x / CW) - 1, Math.floor(y / CH) - 1, 3, 3);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(glow, 0, 0, cols * CW * dpr, rows * CH * dpr);
+  for (const [x, y, ch, color, a] of cells) {
+    ctx.globalAlpha = a;
+    ctx.drawImage(atlas, INDEX[ch] * sw, color * sh, sw, sh, Math.round(x * dpr - sw / 2), Math.round(y * dpr - sh / 2), sw, sh);
+  }
+}
+
+// панель с кодом
+const SOURCE = `import math, random
+
+WORD = "${TITLE.replace(":", "")} "
+LAYERS = [(3, .30), (4, .46), (5, .64), (5, .83), (6, 1)]
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = 2 * math.pi * i / k + layer * 0.9
+    tilt = mix(0.06, 0.20 + layer * 0.23, bloom)
+    a = tilt + curl(layer, bloom) * u * u
+    return rotate(phi, along(u * length, a), v)
+
+def shade(normal, light=(-0.62, 0.38, 0.69)):
+    return 0.2 + 0.9 * max(0.0, dot(normal, light))
+
+def render(screen, t):
+    bloom = ease((t - 0.7) / 4.3)
+    for p, n in flower(bloom):
+        x, y, depth = project(p, yaw=t * 0.45)
+        if depth < zbuf[y][x]:
+            zbuf[y][x] = depth
+            screen.put(x, y, pink(shade(n)))
+    screen.glow()
+
+def dissolve(screen, dt):
+    for p in screen.particles():
+        p.vx += 60 * dt
+        p.x += p.vx * dt
+        p.fade(1.7)
+
+def main():
+    screen = Screen(title="${TITLE}")
+    while screen.open:
+        t = screen.time % 15
+        render(screen, t) if t < 10.6 else dissolve(screen, dt)
+        screen.flip(fps=60)
+
+if __name__ == "__main__":
+    main()`.split("\n");
+const RULE = /("[^"]*")|\b(import|def|return|for|in|if|else|while|max)\b|\b(\d*\.?\d+)\b|(\w+)(?=\()|[&<>]/g;
+const lines = document.getElementById("lines");
+SOURCE.forEach((text, i) => {
+  const row = document.createElement("div");
+  row.dataset.n = i + 1;
+  row.innerHTML = text.replace(RULE, (m, s, k, n, f) => s ? `<span class="s">${s}</span>` : k ? `<span class="k">${k}</span>` :
+    n ? `<span class="n">${n}</span>` : f ? `<span class="f">${f}</span>` : { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m]) || " ";
+  lines.appendChild(row);
+});
+let active = -1;
+function scrollCode(t) {
+  const pos = t / LOOP * SOURCE.length, now = Math.floor(pos);
+  lines.style.transform = `translateY(${-Math.max(0, Math.min(SOURCE.length - 9, pos - 4)) * 15}px)`;
+  if (now === active) return;
+  if (lines.children[active]) lines.children[active].className = "";
+  if (lines.children[now]) lines.children[now].className = "on";
+  active = now;
+}
+panel.hidden = !SHOW_CODE;
+document.getElementById("close").onclick = () => { panel.hidden = true; resize(); };
+
+let start = null, last = 0;
+function frame(now) {
+  if (start === null) start = now;
+  const t = (now - start) / 1000 % LOOP, dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  if (t < FALL) { parts = null; draw(flower(t)); } else draw(dissolve(t, dt));
+  if (!panel.hidden) scrollCode(t);
+  requestAnimationFrame(frame);
+}
+addEventListener("resize", resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
