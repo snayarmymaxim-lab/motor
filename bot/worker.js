@@ -38,10 +38,15 @@ async function onChatMessage(env, msg) {
   const command = findCommand(msg);
   const sentByMe = msg.from && msg.from.id !== msg.chat.id;
   if (!command || !sentByMe) return;
-  await telegram(env, "sendMessage", {
+  const sent = await telegram(env, "sendMessage", {
     business_connection_id: msg.business_connection_id,
     chat_id: msg.chat.id,
     ...withButton(command),
+  });
+  // кнопка ушла - убираем саму команду (только это одно сообщение)
+  if (sent.ok) await telegram(env, "deleteBusinessMessages", {
+    business_connection_id: msg.business_connection_id,
+    message_ids: [msg.message_id],
   });
 }
 
