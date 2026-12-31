@@ -1,0 +1,5 @@
+# Cloudflare запускает отсюда только бота. Игра и остальные страницы живут на GitHub Pages.
+name = "motor"
+main = "bot/worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
