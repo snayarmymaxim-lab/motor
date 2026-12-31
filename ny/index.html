@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>С Новым годом</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async onload="initTelegram()"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #03040c; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif; color: #f4efe2;
+         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  header { position: fixed; top: 26px; left: 0; right: 0; text-align: center; pointer-events: none; }
+  h1 { font-weight: 300; font-size: 20px; letter-spacing: .5px; }
+  #clock { margin-top: 6px; font-size: 34px; font-weight: 200; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffd98a; }
+  #label { margin-top: 2px; font-size: 13px; color: #8d93ad; }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); text-align: center;
+          font-size: 14px; color: #8d93ad; pointer-events: none; transition: opacity .8s; }
+  #nav { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+  #nav a { padding: 10px 12px; white-space: nowrap; border: 1px solid #2a2e45; border-radius: 99px; color: #a9afc8;
+           font-size: 14px; text-decoration: none; background: #0a0c18; }
+  #nav a.on { color: #fff; border-color: #d9a441; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header><h1 id="title"></h1><div id="clock"></div><div id="label"></div></header>
+<div id="hint">Коснись экрана: салют. Проведи пальцем: поворот</div>
+<nav id="nav"><a href="../flower/">🌹 Цветок</a><a href="../croco/">🐊 Крокодил</a><a href="../ny/" class="on">🎄 2027</a></nav>
+<script>
+// ===== МОЖНО МЕНЯТЬ =====
+const TITLE = "для тебя";                 // надпись до полуночи
+const PARTY = "С Новым годом!";           // надпись после полуночи
+const WORD = "для*тебя*";                 // из этих букв всё собрано
+// ========================
+
+function initTelegram() {
+  const app = window.Telegram && window.Telegram.WebApp;
+  if (!app) return;
+  app.ready(); app.expand();
+  try { app.setHeaderColor("#03040c"); app.setBackgroundColor("#03040c"); app.disableVerticalSwipes(); } catch (e) {}
+}
+
+const $ = id => document.getElementById(id);
+const canvas = $("c");
+const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+if (!gl) $("hint").textContent = "Этот браузер не умеет показывать 3D";
+
+// ---------- время ----------
+const test = new URLSearchParams(location.search).get("test");   // ?test=10 - проверить полночь через 10 секунд
+const loaded = Date.now();
+const newYearOf = d => new Date(d.getFullYear() + 1, 0, 1);
+const shift = test === null ? 0 : newYearOf(new Date()).getTime() - Number(test) * 1000 - loaded;
+const today = () => new Date(Date.now() + shift);
+const isParty = d => d.getMonth() === 0 && d.getDate() <= 14;
+const first = today();
+const YEAR = String(isParty(first) ? first.getFullYear() : first.getFullYear() + 1);
+
+// ---------- фигуры ----------
+const N = 7000, TAU = Math.PI * 2, R = Math.random;
+const mix = (a, b, k) => a + (b - a) * k;
+function shape(fill, light = 1) {
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const [x, y, z, r, g, b, twinkle = 0] = fill(i, i / N);
+    pos.set([x, y, z], i * 3); col.set([r * light, g * light, b * light, twinkle], i * 4);
+  }
+  return { pos, col };
+}
+const gauss = () => (R() + R() + R() + R() - 2) * .7;
+
+// галактика: два рукава и яркое ядро
+const galaxy = shape((i, u) => {
+  if (u < .16) { const r = Math.abs(gauss()) * .42, a = R() * TAU; return [Math.cos(a) * r, gauss() * .2, Math.sin(a) * r, 1, .8, .5, .3]; }
+  const r = .12 + 1.05 * R() ** .75, arm = i % 2 * Math.PI;
+  const a = arm + r * 4.6 + gauss() * 1.05 / (r + .45), k = Math.min(1, r);
+  const pink = R() < .12;
+  return [Math.cos(a) * r, gauss() * .07 * (1.3 - k), Math.sin(a) * r,
+    pink ? 1 : mix(.95, .28, k), pink ? .35 : mix(.75, .45, k), pink ? .65 : mix(.8, 1, k), .35];
+}, .5);
+
+// ёлка: ветки, гирлянда, шары, звезда, ствол, снег
+const LIGHTS = [[1, .3, .25], [1, .78, .25], [.35, .7, 1], [1, .45, .8]];
+const treeR = h => { const t = h * 5, f = t - Math.floor(t); return (1 - h) * .72 * (.62 + .5 * (1 - f)) + .015; };
+const tree = shape((i, u) => {
+  if (u < .58) {
+    const h = 1 - Math.sqrt(R()), a = R() * TAU, r = treeR(h) * (.86 + .16 * R()) * (1 + .07 * Math.sin(a * 11));
+    const s = .55 + .5 * R(), snow = R() < .09;
+    return [Math.cos(a) * r, -.82 + h * 1.72 - r * .1, Math.sin(a) * r, snow ? .85 : .08 * s, snow ? .95 : .78 * s, snow ? 1 : .34 * s, 0];
+  }
+  if (u < .74) {
+    const h = R() * .97, a = h * TAU * 5.5, r = treeR(h) * .5 + (1 - h) * .72 * .52 + .03;
+    return [Math.cos(a) * r, -.84 + h * 1.72, Math.sin(a) * r, .6, .42, .16, .55];
+  }
+  if (u < .84) {
+    const n = i % 26, h = (n + .5) / 27, a = n * 2.4, r = treeR(h) + .03, c = LIGHTS[n % 4];
+    const p = R() * TAU, q = Math.acos(2 * R() - 1), e = .05;
+    return [Math.cos(a) * r + e * Math.sin(q) * Math.cos(p), -.84 + h * 1.72 + e * Math.cos(q), Math.sin(a) * r + e * Math.sin(q) * Math.sin(p), ...c, .25];
+  }
+  if (u < .885) {
+    const a = R() * TAU, seg = (a / TAU * 5) % 1, edge = .075 + .11 * Math.abs(seg - .5) * 2, r = edge * Math.sqrt(R());
+    return [Math.sin(a) * r, 1.02 + Math.cos(a) * r, gauss() * .03, 1, .85, .35, .3];
+  }
+  if (u < .91) { const a = R() * TAU; return [Math.cos(a) * .085, -.84 - R() * .24, Math.sin(a) * .085, .5, .28, .14, 0]; }
+  const a = R() * TAU, r = 1.05 * Math.sqrt(R());
+  return [Math.cos(a) * r, -1.08 + .03 * Math.sin(a * 3 + r * 5), Math.sin(a) * r, .55, .68, .95, .15];
+});
+
+// объёмные цифры года
+const digits = (() => {
+  const W = 400, H = 150, cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true });
+  cv.width = W; cv.height = H;
+  x.font = "bold 150px Arial, Helvetica, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff";
+  x.fillText(YEAR, W / 2, H / 2 + 6, W - 8);
+  const data = x.getImageData(0, 0, W, H).data, on = (a, b) => data[(b * W + a) * 4 + 3] > 128, dots = [];
+  for (let b = 1; b < H - 1; b++) for (let a = 1; a < W - 1; a++) if (on(a, b)) {
+    dots.push([a, b, !(on(a - 1, b) && on(a + 1, b) && on(a, b - 1) && on(a, b + 1))]);
+  }
+  const rim = dots.filter(d => d[2]);
+  return shape((i, u) => {
+    const edge = u < .3, d = edge ? rim[Math.floor(R() * rim.length)] : dots[Math.floor(R() * dots.length)];
+    const k = d[1] / H, z = edge ? (R() - .5) * .26 : .13;
+    return [(d[0] + R() - W / 2) / (W / 2) * 1.02, -(d[1] + R() - H / 2) / (W / 2) * 1.25, z,
+      1, edge ? .62 : mix(.95, .55, k), edge ? .2 : mix(.62, .18, k), edge ? .5 : .15];
+  }, .27);
+})();
+const SHAPES = [
+  { ...galaxy, spin: .28, pitch: .62, depth: .35 },
+  { ...tree, spin: .5, pitch: .14, depth: 1 },
+  { ...digits, spin: 0, pitch: 0, depth: 0 },
+];
+
+// ---------- WebGL ----------
+const CHARS = [...new Set(WORD)];
+const FRAG = `precision mediump float;
+uniform sampler2D uAtlas; uniform float uCount; varying vec3 vCol; varying float vChar;
+void main() {
+  vec2 q = gl_PointCoord;
+  float glyph = texture2D(uAtlas, vec2((vChar + q.x) / uCount, q.y)).r;
+  float d = length(q - .5) * 2., halo = max(0., 1. - d); halo *= halo;
+  gl_FragColor = vec4(vCol * (glyph + halo * .16) + vec3(glyph * max(0., max(vCol.r, max(vCol.g, vCol.b)) - .8) * .45), 1.);
+}`;
+const COMMON = `precision highp float;
+uniform vec2 uHalf; uniform float uScale, uSize, uT, uMid; varying vec3 vCol; varying float vChar;
+void place(vec3 p, float size) {
+  float w = 4. / max(.6, 4. - p.z);
+  gl_Position = vec4(p.x * uScale * w / uHalf.x, (p.y * uScale * w + uMid) / uHalf.y, 0., 1.);
+  gl_PointSize = uSize * size * w;
+}`;
+const VERT = COMMON + `
+attribute vec3 aA, aB; attribute vec4 cA, cB, aR;
+uniform float uK; uniform vec3 uFrom, uTo;   // поворот, наклон, затемнение задней стороны
+vec3 turn(vec3 p, vec2 q) {
+  float c = cos(q.x), s = sin(q.x); p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+  c = cos(q.y); s = sin(q.y); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}
+void main() {
+  float k = clamp(uK * 1.7 - aR.x * .7, 0., 1.); k = k * k * (3. - 2. * k);
+  vec3 p = mix(turn(aA, uFrom.xy), turn(aB, uTo.xy), k);
+  float s = sin(k * 3.14159), a = s * (1.4 + aR.w * 1.8);
+  p = vec3(p.x * cos(a) + p.z * sin(a), p.y + s * (aR.z - .5) * .7, p.z * cos(a) - p.x * sin(a)) * (1. + s * .45 * aR.w);
+  vec4 c = mix(cA, cB, k);
+  float back = mix(uFrom.z, uTo.z, k) * (1. - smoothstep(-.35, .3, p.z));
+  float blink = pow(.5 + .5 * sin(uT * (1.5 + aR.z * 3.) + aR.w * 40.), 3.);
+  vCol = c.rgb * (1. - .88 * back) * (1. - c.a + c.a * 2.4 * blink) * (1. + s * .25);
+  vChar = aR.y;
+  place(p, .8 + .45 * aR.z);
+}`;
+// салют: каждая искра знает, где и когда вспыхнула
+const SPARK = COMMON + `
+attribute vec3 aO, aV, aC; attribute vec4 aS;   // начало, буква, случайное, размер
+void main() {
+  float t = uT - aS.x, life = 1.9 + aS.z * .7; vec3 p; float light;
+  if (t < 0.) { float q = clamp(1. + t / .75, 0., 1.); q = 1. - (1. - q) * (1. - q);
+    p = vec3(aO.x + (aS.z - .5) * .03, mix(-1.9, aO.y, q) - aS.z * .16 * (1. - q), aO.z);
+    light = (t > -.75 && aS.z < .14) ? .75 : 0.;
+  } else { p = aO + aV * (1. - exp(-2.4 * t)) / 2.4 - vec3(0., .2 * t * t, 0.);
+    light = max(0., 1. - t / life); light *= mix(1., .4 + .9 * step(.45, fract(t * 7. + aS.z * 9.)), step(.9, t)); light *= 1. + 1.2 * exp(-7. * t); }
+  vCol = aC * light; vChar = aS.y; place(p, light > 0. ? aS.w : 0.);
+}`;
+// снег
+const SNOW = COMMON + `
+attribute vec4 aS; attribute float aCh;
+void main() {
+  float z = aS.z * 2.6 - 1.4, y = 2.3 - mod(aS.y * 4.6 + uT * (.13 + .12 * aS.w), 4.6);
+  vCol = vec3(.62, .72, 1.) * (.16 + .34 * aS.z); vChar = aCh;
+  place(vec3((aS.x * 2. - 1.) * 1.7 + .08 * sin(uT * .8 + aS.w * 30.), y, z), .5 + .5 * aS.z);
+}`;
+
+function program(vs, names) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  names.forEach((n, i) => gl.bindAttribLocation(p, i, n));
+  gl.linkProgram(p);
+  const cache = {};
+  p.u = n => n in cache ? cache[n] : cache[n] = gl.getUniformLocation(p, n);
+  return p;
+}
+function buffer(data, usage) {
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW); return b;
+}
+function attr(i, buf, size, stride = 0, offset = 0) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
+}
+
+const main = program(VERT, ["aA", "aB", "cA", "cB", "aR"]);
+const spark = program(SPARK, ["aO", "aV", "aC", "aS"]);
+const snow = program(SNOW, ["aS", "aCh"]);
+const letter = i => CHARS.indexOf(WORD[i % WORD.length]);
+for (const s of SHAPES) { s.pb = buffer(s.pos); s.cb = buffer(s.col); }
+const randBuf = buffer(new Float32Array(Array.from({ length: N }, (_, i) => [R(), letter(i), R(), R()]).flat()));
+const SN = 420;
+const snowBuf = buffer(new Float32Array(Array.from({ length: SN }, (_, i) => [R(), R(), R(), R(), i % 3 ? CHARS.indexOf("*") : letter(i)]).flat()));
+const BURST = 230, POOL = 22, ROW = 13;
+const sparkData = new Float32Array(BURST * POOL * ROW).fill(-99);
+const sparkBuf = buffer(sparkData, gl.DYNAMIC_DRAW);
+
+{ // буквы для видеокарты
+  const S = 64, cv = document.createElement("canvas"), x = cv.getContext("2d");
+  cv.width = S * CHARS.length; cv.height = S;
+  x.fillStyle = "#000"; x.fillRect(0, 0, cv.width, S); x.fillStyle = "#fff";
+  x.font = "bold 42px ui-monospace, Menlo, Consolas, monospace"; x.textAlign = "center"; x.textBaseline = "middle";
+  CHARS.forEach((c, i) => x.fillText(c, (i + .5) * S, c === "*" ? S * .62 : S / 2));
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(.012, .016, .047, 1);
+
+let W, H, dpr, scale, mid;
+function resize() {
+  dpr = Math.min(3, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr; gl.viewport(0, 0, canvas.width, canvas.height);
+  scale = Math.min(W * .43, (H - 270) * .425); mid = -(H - 270) * .01 - 8;
+}
+addEventListener("resize", resize); resize();
+
+// ---------- салют ----------
+const FIRE = [[1, .35, .3], [1, .8, .3], [.35, .75, 1], [.75, .45, 1], [.35, 1, .6], [1, .45, .75], [1, .95, .85]];
+let slot = 0;
+function launch(x, y, delay = 0) {
+  const c = FIRE[Math.floor(R() * FIRE.length)], c2 = FIRE[Math.floor(R() * FIRE.length)];
+  const power = 1.25 + R() * .8, kind = R(), z = (R() - .5) * .5, t0 = time + delay, base = slot * BURST * ROW;
+  for (let i = 0; i < BURST; i++) {
+    const h = 1 - 2 * (i + .5) / BURST, a = i * 2.39996, q = Math.sqrt(1 - h * h);
+    let dir = [Math.cos(a) * q, h, Math.sin(a) * q], v = power * (.92 + .16 * R()), col = c;
+    if (kind < .28) { if (i % 3 === 0) { v *= .5; col = c2; } }                                  // шар в шаре
+    else if (kind < .5) { const b = i / BURST * TAU, s = Math.sin(b);                             // сердце
+      dir = [s * s * s, (13 * Math.cos(b) - 5 * Math.cos(2 * b) - 2 * Math.cos(3 * b) - Math.cos(4 * b)) / 16, (R() - .5) * .1]; v = power * .85; col = [1, .3, .5]; }
+    else if (kind < .68) v *= .35 + .75 * R();                                                    // россыпь
+    sparkData.set([x, y, z, dir[0] * v, dir[1] * v, dir[2] * v, ...col, t0, letter(i), R(), .85 + .5 * R()], base + i * ROW);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, base * 4, sparkData.subarray(base, base + BURST * ROW));
+  slot = (slot + 1) % POOL;
+}
+
+// ---------- палец ----------
+let drag = 0, speed = 0, down = null;
+canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false }; });
+addEventListener("pointermove", e => {
+  if (!down) return;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true;
+  if (down.moved) { speed = (e.clientX - down.last) * .009; drag += speed; }
+  down.last = e.clientX;
+});
+addEventListener("pointercancel", () => { down = null; });
+addEventListener("pointerup", e => {
+  if (down && !down.moved) launch((e.clientX - W / 2) / scale, (H / 2 - e.clientY - mid) / scale);
+  down = null; $("hint").style.opacity = 0;
+});
+
+// ---------- сценарий ----------
+const HOLD = [6.5, 9, 8.5], MOVE = 2.6;
+let from = 0, to = 0, stageAt = 0, moving = false, nextShot = 0, party = false;
+function go(target) { from = to; to = target; moving = true; stageAt = time; }
+
+function updateClock() {
+  const d = today(), on = isParty(d);
+  if (on && !party) { party = true; if (time > 1 && to !== 2 && !moving) go(2); if (time > 1) for (let i = 0; i < 7; i++) launch((R() - .5) * 1.7, .4 + R() * 1.1, i * .16); }
+  $("title").textContent = on ? PARTY : TITLE;
+  $("clock").hidden = $("label").hidden = on;
+  if (on) return;
+  const left = Math.max(0, Math.ceil((newYearOf(d) - d) / 1000)), two = n => String(n).padStart(2, "0"), days = Math.floor(left / 86400);
+  $("clock").textContent = (days ? days + " д " : "") + [left / 3600 % 24, left / 60 % 60, left % 60].map(n => two(Math.floor(n))).join(":");
+  $("label").textContent = "до Нового года";
+}
+
+let time = 0, prev = performance.now();
+function common(p) {
+  gl.useProgram(p);
+  gl.uniform2f(p.u("uHalf"), W / 2, H / 2); gl.uniform1f(p.u("uScale"), scale); gl.uniform1f(p.u("uMid"), mid);
+  gl.uniform1f(p.u("uSize"), Math.max(10.5, scale * .064) * dpr); gl.uniform1f(p.u("uT"), time); gl.uniform1f(p.u("uCount"), CHARS.length);
+  for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
+}
+function pose(i) {
+  const s = SHAPES[i];
+  if (i !== 2) return [time * s.spin + drag, s.pitch, s.depth];
+  const full = Math.round(drag / TAU) * TAU;                      // цифры всегда возвращаются лицом
+  return [Math.sin(time * .9) * .28 + (drag - full), Math.sin(time * .6) * .06, 0];
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - prev) / 1000); prev = now; time += dt;
+  if (!down) { drag += speed; speed *= .95; if (to === 2) drag -= (drag - Math.round(drag / TAU) * TAU) * Math.min(1, dt * 1.5); }
+  updateClock();
+  if (moving) { if (time - stageAt >= MOVE) { moving = false; from = to; stageAt = time; } }
+  else if (time - stageAt > HOLD[to] * (party && to === 2 ? 2 : 1)) go((to + 1) % 3);
+  if (to === 2 && time > nextShot && (!moving || time - stageAt > 1.2)) {
+    launch((R() - .5) * 1.9, .45 + R() * .95, .75); nextShot = time + (party ? .32 : .55) * (.6 + R());
+  }
+
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  common(snow); attr(0, snowBuf, 4, 20, 0); attr(1, snowBuf, 1, 20, 16); gl.drawArrays(gl.POINTS, 0, SN);
+  common(main);
+  attr(0, SHAPES[from].pb, 3); attr(1, SHAPES[to].pb, 3); attr(2, SHAPES[from].cb, 4); attr(3, SHAPES[to].cb, 4); attr(4, randBuf, 4);
+  gl.uniform1f(main.u("uK"), moving ? (time - stageAt) / MOVE : 1);
+  gl.uniform3f(main.u("uFrom"), ...pose(from)); gl.uniform3f(main.u("uTo"), ...pose(to));
+  gl.drawArrays(gl.POINTS, 0, N);
+  common(spark); attr(0, sparkBuf, 3, 52, 0); attr(1, sparkBuf, 3, 52, 12); attr(2, sparkBuf, 3, 52, 24); attr(3, sparkBuf, 4, 52, 36);
+  gl.drawArrays(gl.POINTS, 0, BURST * POOL);
+  requestAnimationFrame(frame);
+}
+if (gl) requestAnimationFrame(frame);
+</script>
+</body>
+</html>
