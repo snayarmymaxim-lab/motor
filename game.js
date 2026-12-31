@@ -24,12 +24,19 @@ setInterval(push, 15000); addEventListener('visibilitychange', () => { if (docum
 let W = 0, HH = 0, turned = false, quality = Math.min(devicePixelRatio || 1, 1.75);
 const gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.outputEncoding = THREE.sRGBEncoding;
+// Размер берём у невидимой рамки во весь экран: при повороте айфон присылает событие раньше, чем меняет innerWidth, и кнопки уезжали за край
+const box0 = document.createElement('div'); box0.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1'; document.body.append(box0);
+const area = () => [box0.clientWidth || innerWidth, box0.clientHeight || innerHeight]; let sw = 0, sh = 0;
+function fitScreen() { // проверка идёт постоянно, поэтому поздний или пропавший сигнал о повороте не страшен
+  const [w, h] = area(), typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName); if (w !== sw || h !== sh) { dropAll(); resize(); }
+  if (!typing) { if (scrollX || scrollY) scrollTo(0, 0); for (const e of [document.body, root]) if (e.scrollTop || e.scrollLeft) e.scrollTop = e.scrollLeft = 0; }
+}
 function resize() {
-  const w = innerWidth, h = innerHeight; turned = h > w * 1.05; W = turned ? h : w; HH = turned ? w : h;
+  const [w, h] = area(); sw = w; sh = h; turned = h > w * 1.05; W = turned ? h : w; HH = turned ? w : h;
   root.style.width = W + 'px'; root.style.height = HH + 'px'; root.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : '';
   gl.setPixelRatio(quality); gl.setSize(W, HH, false); cam.aspect = W / HH; cam.updateProjectionMatrix(); if (!$('draw').hidden) sizeDraw(); if (mode === 'garage') { view(); if (curTab === 'bay') drawBay(); }
 }
-const local = (e) => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+const local = (e) => turned ? [e.clientY, sw - e.clientX] : [e.clientX, e.clientY];
 const within = (e, el) => { let [x, y] = local(e), o = el; while (o && o !== root) { x -= o.offsetLeft - o.scrollLeft; y -= o.offsetTop - o.scrollTop; o = o.offsetParent; } return [x + el.scrollLeft * 0, y]; };
 
 // ---------- сцены ----------
@@ -469,7 +476,7 @@ function hud() {
   const kmh = Math.min(VCAP * 3.6, phys.speed * 3.6 / REAL); gS.set(kmh, Math.round(kmh)); const g = phys.reverse ? 'R' : phys.gear; gT.set(phys.rpm * 7.6, g); const t = $('temp').firstElementChild; t.style.height = phys.heat * 97 + '%'; t.style.background = phys.heat > .75 ? '#ff4636' : phys.heat > .45 ? '#ffc821' : '#39b5f2'; $('fireglow').style.opacity = phys.hot ? .45 + Math.sin(last * .008) * .2 : 0;
 }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw || .016, .001, .05); frames++;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (frames % 6 === 0) fitScreen(); const dt = clamp(raw || .016, .001, .05); frames++;
   if (raw < .2) { slow += (raw - slow) * .02; if (frames > 150 && slow > .026 && quality > .8) { quality = Math.max(.75, quality * .82); slow = .016; frames = 0; resize(); if (quality < 1) { gl.shadowMap.enabled = false; sun.castShadow = false; for (const s of [out, gar]) s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); } } }
   if (mode === 'drive') {
     cam.setViewOffset(W, HH, 0, HH * (save.cam ? .1 : .15), W, HH);
@@ -485,7 +492,7 @@ function frame(now) {
 // ---------- запуск ----------
 async function boot() {
   const step = async (t, p) => { $('loadt').textContent = t; $('loadb').style.width = p + '%'; await new Promise((r) => setTimeout(r, 30)); };
-  const l = readLocal(); if (l) save = { ...fresh(), ...l }; resize(); addEventListener('resize', resize); await step('Строю горы и дороги…', 30); World.init(out); initProps(); for (let i = 0; i < 8; i++) { World.update(0, 0, 6); await step('Строю горы и дороги…', 30 + i * 6); }
+  const l = readLocal(); if (l) save = { ...fresh(), ...l }; resize(); for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, fitScreen); if (window.visualViewport) visualViewport.addEventListener('resize', fitScreen); await step('Строю горы и дороги…', 30); World.init(out); initProps(); for (let i = 0; i < 8; i++) { World.update(0, 0, 6); await step('Строю горы и дороги…', 30 + i * 6); }
   await step('Открываю гараж…', 85); car = buildCar(); car.flame = buildFlame(); car.body.add(car.flame); const c = connect(); await Promise.race([c, new Promise((r) => setTimeout(r, l ? 2500 : 5000))]); $('bSnd').classList.toggle('off', !save.snd); explodeT = full(save.engines[0]) ? 0 : 1; enterGarage(); document.fonts?.ready.then(() => curTab === 'bay' && drawBay()); $('load').remove(); requestAnimationFrame(frame);
   if (!Object.keys(save.engines[0].parts).length) modal('Привет, механик!', 'Машина есть, мотора нет. Нарисуй 12 деталей пальцем, и они станут объёмными.\nЛюбую деталь можно взять готовой, если рисовать лень.', [['Собрать самому', null, 'main'], ['Готовый мотор, сразу кататься', () => { for (const id of ALL) put(id, trace(SAMPLE[id], id)); explodeT = 0; finish(save.engines[0]); }]]);
 }
