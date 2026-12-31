@@ -139,7 +139,7 @@ class Car {
         let fl = -vl * 26, lim = mu * Ne; w.slip = Math.max(0, Math.abs(vl) - 2.2); if (Math.abs(fl) > lim) fl = Math.sign(fl) * lim;
         let ff = 0;
         if (i > 1) ff += a / 2;
-        if (brake) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, S.brake / 4);
+        if (brake) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, Math.min(S.brake, 14) / 4);
         else if (I.hand && i > 1) { ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, 1.6); if (gas) ff += 1.2; w.slip = Math.max(w.slip, Math.abs(vf) > 4 ? 2 : 0); }
         else if (this.hot) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, 1.1);
         else if (!gas && !this.reverse) ff -= Math.sign(vf) * Math.min(Math.abs(vf) * 25, sp < 1.5 ? 2.2 : .32 + sp * .012);
@@ -154,6 +154,7 @@ class Car {
       const g = World.terrain(this.p.x, this.p.z), d = f.copy(Z); if (this.p.y - g.y < 3) d.y = Math.min(Z.y, -(g.nx * Z.x + g.nz * Z.z) / Math.max(.3, g.ny) + .01);
       F.addScaledVector(d, push * (on > 1 ? 1 : .3));
     }
+    if (brake && on > 1 && S.brake > 14) { const k = Math.min(S.brake - 14, sp / dt * .2) / (sp + .01); F.x -= this.v.x * k; F.z -= this.v.z * k; } // остальная сила тормозов держит весь кузов, иначе машина кувыркается через нос
     this.along += ((on > 1 && gas ? a - G * Z.y * .4 : brake && on > 1 && vz > 2 ? -S.brake * .5 : 0) - this.along) * Math.min(1, dt * 8); this.lat += ((on > 1 ? latSum : 0) - this.lat) * Math.min(1, dt * 7);
     this.rampT += dt; if (ramp) { this.lastRamp = ramp; this.rampT = 0; }
     this.turn += (I.steer - this.turn) * Math.min(1, dt * 10); const rails = grip && on > 1 && fwd && sp > 4;
