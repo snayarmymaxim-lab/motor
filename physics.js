@@ -12,7 +12,9 @@ const NITRO = 5, NITRO_T = 5, NITRO_WAIT = 60, OVER = (d) => Math.max(Math.min(1
 
 const REAL = 250 / 300; // на приборах 300, а по миру машина едет как на 250. Метры и разгон уменьшены так же, поэтому все цифры прежние
 const VCAP = 700; // быстрее 2520 км/ч карта не успевает строиться. На трассе предела нет: там настоящая скорость считается отдельно, а картинка бежит с этой
-const realStats = (s) => ({ ...s, vmax: Math.min(s.vmax, VCAP * 1.3) * REAL, acc: Math.min(s.acc, 1700) * REAL, brake: Math.min(s.brake, 300), raw: { vmax: s.vmax * REAL, acc: s.acc * REAL, brake: s.brake } }); // на огромных уровнях физика получает безопасный потолок
+const RIDE = 1000; // в обычной езде уровни выше этого не работают, в полную силу они раскрываются только на трассе
+// s: характеристики для обычной езды, full: настоящие, для трассы
+const realStats = (s, full = s) => ({ ...s, vmax: Math.min(s.vmax, VCAP * 1.3) * REAL, acc: Math.min(s.acc, 1700) * REAL, brake: Math.min(s.brake, 300), raw: { vmax: full.vmax * REAL, acc: full.acc * REAL, brake: full.brake, cool: full.cool } }); // на огромных уровнях физика получает безопасный потолок
 class Bot { // соперник: та же формула разгона, едет по своей полосе
   constructor(stats, skill, lane, nitroAt) { this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
   step(dt, t) {
@@ -105,7 +107,7 @@ class Car {
 
     // нагрев от езды в отсечке; перегретый мотор глохнет, пока сам не остынет
     if (!this.hot) {
-      this.heat += this.limiter ? dt / (12 * S.cool) : -dt * .09 * Math.sqrt(S.cool); this.heat = Math.max(0, this.heat);
+      this.heat += this.limiter ? dt / (12 * (strip && W.cool || S.cool)) : -dt * .09 * Math.sqrt(S.cool); this.heat = Math.max(0, this.heat);
       if (this.heat >= 1) { this.heat = 1; this.hot = true; }
     } else { this.heat -= dt / 8 * Math.sqrt(S.cool); if (this.heat <= .02) { this.heat = 0; this.hot = false; } }
 
@@ -292,7 +294,7 @@ function calcStats(lv, engines, have = []) { // have: какой тюнинг с
   const ex = Math.max(0, engines - 1);
   return { acc: 5.5 * a * (1 + .12 * ex), vmax: 32 * v * (1 + .06 * ex), brake: 11 * b, cool: c };
 }
-const MAXL = 1e6;
+const MAXL = 1e11;
 const income = (lv) => 1 + .03 * PARTS.reduce((s, p) => s + (lv[p.id] || 0), 0); // каждый уровень любой детали: +3% к деньгам за трюки
 const price = (l) => Math.round(120 * Math.pow(1.13, l) / 10) * 10;
 if (typeof module !== 'undefined') module.exports = { Car, PARTS, calcStats, price };
