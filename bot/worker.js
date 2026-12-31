@@ -1,5 +1,5 @@
 // Бот @Crocoflowerbot для Cloudflare Workers.
-// Пишешь в личном чате ".крокодил" или ".цветок" - вместо команды появляется ссылка на анимацию.
+// Пишешь в личном чате ".крокодил" или ".цветок" - бот присылает кнопку "Открыть" со ссылкой на анимацию.
 // Переписку бот не сохраняет. Токен сюда НЕ вставлять: его вводят на странице
 // самого бота, и он хранится в закрытом хранилище Cloudflare (или в секрете BOT_TOKEN).
 
@@ -28,27 +28,28 @@ async function secretFor(token) {
 }
 
 const findCommand = msg => COMMANDS[(msg.text || "").trim().toLowerCase()];
-const linkText = command => command.text + ":\n" + command.url;
+const withButton = command => ({
+  text: command.text,
+  reply_markup: { inline_keyboard: [[{ text: "Открыть", url: command.url }]] },
+});
 
 // сообщение из твоего личного чата с другим человеком
 async function onChatMessage(env, msg) {
   const command = findCommand(msg);
   const sentByMe = msg.from && msg.from.id !== msg.chat.id;
   if (!command || !sentByMe) return;
-  const message = {
+  await telegram(env, "sendMessage", {
     business_connection_id: msg.business_connection_id,
     chat_id: msg.chat.id,
-    text: linkText(command),
-  };
-  const edited = await telegram(env, "editMessageText", { ...message, message_id: msg.message_id });
-  if (!edited.ok) await telegram(env, "sendMessage", message);
+    ...withButton(command),
+  });
 }
 
 // сообщение самому боту
 async function onBotMessage(env, msg) {
   if (msg.chat.type !== "private") return;
   const command = findCommand(msg);
-  if (command) return telegram(env, "sendMessage", { chat_id: msg.chat.id, text: linkText(command) });
+  if (command) return telegram(env, "sendMessage", { chat_id: msg.chat.id, ...withButton(command) });
   await telegram(env, "sendMessage", {
     chat_id: msg.chat.id,
     text: "Привет! Выбирай, что открыть:",
