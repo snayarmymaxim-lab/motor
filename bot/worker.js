@@ -1,5 +1,5 @@
 // Бот @Crocoflowerbot для Cloudflare Workers.
-// Пишешь в личном чате ".крокодил", ".цветок" или ".нг" - бот присылает кнопку "Открыть" и убирает команду.
+// Пишешь в личном чате ".крокодил", ".цветок", ".нг" или ".взлом" - бот присылает кнопку "Открыть" и убирает команду.
 // Переписку бот не сохраняет. Токен сюда НЕ вставлять: его вводят на странице
 // самого бота, и он хранится в закрытом хранилище Cloudflare (или в секрете BOT_TOKEN).
 
@@ -8,6 +8,7 @@ const BOT_NAME = "Crocoflowerbot";     // примем токен только �
 const COMMANDS = {
   ".крокодил": { text: "🐊 Для тебя крокодил", url: SITE + "/croco/" },
   ".цветок": { text: "🌹 Для тебя цветок", url: SITE + "/flower/" },
+  ".взлом": { text: "💻 Кроко-взлом: попробуй взломать сервер", url: SITE + "/hack/" },
   ".нг": { // до полуночи по Киеву "С наступающим", после - "С Новым годом"
     get text() {
       const month = new Date().toLocaleString("en-US", { timeZone: "Europe/Kyiv", month: "numeric" });
@@ -69,6 +70,7 @@ async function onBotMessage(env, msg) {
       [{ text: "🌹 Цветок", web_app: { url: SITE + "/flower/" } }],
       [{ text: "🐊 Крокодил", web_app: { url: SITE + "/croco/" } }],
       [{ text: "🎄 Новый год", web_app: { url: SITE + "/ny/" } }],
+      [{ text: "💻 Кроко-взлом", web_app: { url: SITE + "/hack/" } }],
     ] },
   });
 }
