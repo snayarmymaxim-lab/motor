@@ -11,11 +11,12 @@ const pull = (acc, vmax, gear, v) => { const r = Math.max(0, v) / vmax; return a
 const NITRO = 5, NITRO_T = 5, NITRO_WAIT = 60, OVER = (d) => Math.min(14, d * .48); // во сколько раз, сколько секунд, перезарядка, торможение после нитро
 
 const REAL = 250 / 300; // на приборах 300, а по миру машина едет как на 250. Метры и разгон уменьшены так же, поэтому все цифры прежние
+const VCAP = 700; // предел скорости мира, м/с по прибору (2520 км/ч)
 const realStats = (s) => ({ ...s, vmax: s.vmax * REAL, acc: s.acc * REAL });
 class Bot { // соперник: та же формула разгона, едет по своей полосе
-  constructor(stats, skill, lane, nitroAt) { this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
+  constructor(stats, skill, lane, nitroAt) { this.cap = VCAP * REAL * skill; this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
   step(dt, t) {
-    this.nitro = t >= this.na && t < this.na + NITRO_T; const k = this.nitro ? NITRO : 1, vm = this.vmax * k, base = this.v / vm; this.shift = Math.max(0, this.shift - dt);
+    this.nitro = t >= this.na && t < this.na + NITRO_T; const k = this.nitro ? NITRO : 1, vm = Math.min(this.vmax * k, this.cap), base = this.v / vm; this.shift = Math.max(0, this.shift - dt);
     if (!this.shift) { if (this.gear < 6 && base > GEARS[this.gear] * .9) { this.gear++; this.shift = .22; } else if (this.gear > 1 && base < GEARS[this.gear - 1] * .72) { this.gear--; this.shift = .15; } }
     this.a = this.v > vm ? -OVER(this.v - vm) : pull(this.acc * k, vm, this.gear, this.v) * (this.shift ? .35 : 1);
     this.v = Math.max(0, this.v + this.a * dt); this.z += this.v * dt; this.vx += ((this.lane - this.x) * 3 - this.vx * 3) * dt; this.x += this.vx * dt;
@@ -149,7 +150,10 @@ class Car {
       } else { w.slip = 0; w.spin += (i > 1 ? (gas ? 70 : 8) : Math.max(0, vz) / .34) * dt; }
     }
     if (drifting && gas && on > 2 && fwd) { const k = (slide ? 14 : 9.5) * Math.min(.75, Math.abs(Math.sin(this.beta))) / sp; F.x += this.v.x * k; F.z += this.v.z * k; } // занос почти не съедает скорость
-    if (push && !(on < 2 && this.scrape)) F.addScaledVector(Z, push * (on > 1 ? 1 : .3));
+    if (push && !(on < 2 && this.scrape)) { // у земли тяга идёт вдоль дороги, чтобы нитро не поднимало машину в небо на ровном месте
+      const g = World.terrain(this.p.x, this.p.z), d = f.copy(Z); if (this.p.y - g.y < 3) d.y = Math.min(Z.y, -(g.nx * Z.x + g.nz * Z.z) / Math.max(.3, g.ny) + .01);
+      F.addScaledVector(d, push * (on > 1 ? 1 : .3));
+    }
     this.along += ((on > 1 && gas ? a - G * Z.y * .4 : brake && on > 1 && vz > 2 ? -S.brake * .5 : 0) - this.along) * Math.min(1, dt * 8); this.lat += ((on > 1 ? latSum : 0) - this.lat) * Math.min(1, dt * 7);
     this.rampT += dt; if (ramp) { this.lastRamp = ramp; this.rampT = 0; }
     this.turn += (I.steer - this.turn) * Math.min(1, dt * 10); const rails = grip && on > 1 && fwd && sp > 4;
@@ -200,7 +204,7 @@ class Car {
         const c = this.t[1].crossVectors(Y, n), q = this.t[2].copy(this.w).addScaledVector(Y, -this.w.dot(Y)); this.w.addScaledVector(c, dt * 90).addScaledVector(q, -Math.min(1, dt * 12));
       }
     }
-    if (sp > 700 * REAL) this.v.multiplyScalar(700 * REAL / sp);
+    if (sp > VCAP * REAL) this.v.multiplyScalar(VCAP * REAL / sp);
     const wl = this.w.length(); if (wl > 12) this.w.multiplyScalar(12 / wl);
     this.grounded = on;
 
@@ -262,6 +266,7 @@ function calcStats(lv, engines, have = []) { // have: какой тюнинг с
   const ex = Math.max(0, engines - 1);
   return { acc: 5.5 * a * (1 + .12 * ex), vmax: 32 * v * (1 + .06 * ex), brake: 11 * b, cool: c };
 }
+const MAXL = 1000; // выше прокачивать нечего: скорость мира уже на пределе
 const income = (lv) => 1 + .03 * PARTS.reduce((s, p) => s + (lv[p.id] || 0), 0); // каждый уровень любой детали: +3% к деньгам за трюки
 const price = (l) => Math.round(120 * Math.pow(1.13, l) / 10) * 10;
 if (typeof module !== 'undefined') module.exports = { Car, PARTS, calcStats, price };

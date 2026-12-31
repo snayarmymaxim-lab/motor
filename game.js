@@ -1,10 +1,10 @@
 {
-const $ = (i) => document.getElementById(i), root = $('root'), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ' ') + ' ₽';
+const $ = (i) => document.getElementById(i), root = $('root'), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), fmt = (n) => { let t = '', m = n; if (n >= 1e15) { const e = Math.floor(Math.log10(n)); m = null; t = (n / 10 ** e).toFixed(1).replace('.', ',') + '×10^' + e; } return (m === null ? t : Math.round(m).toString().replace(/\B(?=(\d{3})+$)/g, ' ')) + ' ₴'; }, cash = () => save.inf ? '∞ ₴' : fmt(save.money);
 const CARP = ['battery', 'diff', 'brakes', 'radiator'], ALL = [...ENGINE, ...CARP], nameOf = (id) => PARTS.find((p) => p.id === id).name;
 
 // ---------- сохранение: телефон + облако ----------
 const KEY = 'draw-engine-save-1';
-const fresh = () => ({ v: 1, rev: 0, money: 600, lv: {}, engines: [{ parts: {}, pos: null }], car: {}, bat: null, color: '#ff3b30', hoodOff: false, cam: 0, auto: true, snd: true, intro: 0, rank: 0, wing: 'none' });
+const fresh = () => ({ v: 1, rev: 0, money: 600, lv: {}, engines: [{ parts: {}, pos: null }], car: {}, bat: null, color: '#ff3b30', hoodOff: false, cam: 0, auto: true, snd: true, intro: 0, rank: 0, wing: 'none', inf: false });
 let save = fresh(), dirty = false, cloud = null, cloudReady = false, cloudBusy = false;
 const readLocal = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
 function persist(now) { save.rev++; dirty = true; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } if (now) push(); }
@@ -68,7 +68,7 @@ const full = (e) => ENGINE.every((p) => e.parts[p]), mounted = () => save.engine
 let toastT; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 2600); };
 const el = (tag, cls, txt, fn) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (fn) e.onclick = fn; return e; };
 function modal(t, p, btns) { $('code')?.remove(); $('mt').textContent = t; $('mp').textContent = p; $('mb').replaceChildren(...btns.map(([l, f, c]) => el('button', c, l, () => { $('modal').hidden = true; f && f(); }))); $('modal').hidden = false; }
-function restat() { stats = calcStats(save.lv, mounted().length || 1, have()); phys.stats = realStats(stats); $('gmoney').textContent = fmt(save.money); }
+function restat() { stats = calcStats(save.lv, mounted().length || 1, have()); phys.stats = realStats(stats); $('gmoney').textContent = cash(); }
 function refresh() { restat(); dress(car, save); poseWing(car, save.wing, 1); refreshStand(); }
 function refreshStand() {
   while (show.children.length) { const o = show.children[0]; show.remove(o); o.traverse((m) => m.isMesh && m.geometry.dispose()); }
@@ -80,12 +80,12 @@ const nextStep = (e) => ENGINE.find((p) => !e.parts[p]) || CARP.find((p) => !sav
 
 // ---------- гараж ----------
 function view() {
-  const V = { build: [[-4.4 + 1.25, 2.15, 4.6 + 1.7], [-4.4, 1.2, 4.6]], bay: [[1.9, 2.75, 4.0], [0, .7, 1.1]], up: [[5.0, 2.2, 5.6], [0, .45, 0]], paint: [[5.2, 1.9, 5.2], [0, .45, 0]] }[curTab];
+  const V = { build: [[-4.4 + 1.25, 2.15, 4.6 + 1.7], [-4.4, 1.2, 4.6]], bay: [[1.9, 2.75, 4.0], [0, .7, 1.1]], up: [[5.0, 2.2, 5.6], [0, .45, 0]], paint: [[5.2, 1.9, 5.2], [0, .45, 0]], more: [[5.2, 1.9, 5.2], [0, .45, 0]] }[curTab];
   gp.set(...V[0]); gt.set(...V[1]); const pw = $('panel').offsetWidth / W; cam.setViewOffset(W, HH, W * pw / 2, curTab === 'build' ? -HH * .04 : HH * -.03, W, HH);
 }
 function enterGarage() { mode = 'garage'; $('hud').hidden = true; $('garage').hidden = false; $('toast').classList.add('g'); gar.add(car.root); car.root.position.set(0, .74, 0); car.root.rotation.set(0, 0, 0); car.pivot.rotation.set(0, 0, 0); car.wheels.forEach((w) => { w.h.position.y = -.28; w.st.rotation.y = 0; }); for (const s of car.screens) s.visible = true; cam.up.set(0, 1, 0); refresh(); tab(curTab); cp.copy(gp); ct.copy(gt); car.flame.visible = false; persist(true); }
 function tab(t) {
-  curTab = t; for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t); const P = $('panel'); P.replaceChildren(); P.scrollTop = 0; ({ build: pBuild, bay: pBay, up: pUp, paint: pPaint })[t](P); orbit = 0; view(); $('gmoney').textContent = fmt(save.money);
+  curTab = t; for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t); const P = $('panel'); P.replaceChildren(); P.scrollTop = 0; ({ build: pBuild, bay: pBay, up: pUp, paint: pPaint, more: pMore })[t](P); orbit = 0; view(); $('gmoney').textContent = cash();
 }
 function pBuild(P) {
   const e = save.engines[eng], next = nextStep(e); if (sel && !(e.parts[sel] || save.car[sel] || (EXTRA.includes(sel) && full(e)))) sel = null; const s = sel || next;
@@ -107,9 +107,12 @@ function pBuild(P) {
   if (done < ALL.length) r2.append(el('button', '', 'Собрать остальное по образцу', () => { for (const id of ALL) if (!e.parts[id] && !save.car[id]) put(id, trace(SAMPLE[id], id)); sel = null; explodeT = 0; finish(e); }));
   if (full(e) && EXTRA.some((id) => !e.parts[id])) r2.append(el('button', '', 'Весь тюнинг по образцу', () => { for (const id of EXTRA) if (!e.parts[id]) put(id, trace(SAMPLE[id], id)); sel = null; explodeT = 0; explode = 1.4; persist(true); refresh(); tab('build'); toast('Тюнинг установлен'); }));
   if (full(e) && save.engines.length < MAXE) r2.append(el('button', '', 'Сделать копию мотора', () => { copies(e, 1); tab('build'); }));
-  if (save.engines.length > 1) r2.append(el('button', '', 'Удалить мотор', () => modal('Удалить мотор ' + (eng + 1) + '?', 'Рисунки его деталей пропадут. Уровни прокачки останутся.', [['Удалить', () => { save.engines.splice(eng, 1); eng = 0; sel = null; persist(true); refresh(); tab('build'); }], ['Оставить', null, 'main']])));
+  if (save.engines.length > 1 || Object.keys(e.parts).length) r2.append(el('button', '', 'Удалить мотор', () => dropEngine(e, 'build')));
   if (r2.children.length) P.append(r2);
 }
+// удаление насовсем: последний мотор заменяется пустой заготовкой
+function dropEngine(e, back) { modal('Удалить мотор ' + (save.engines.indexOf(e) + 1) + ' насовсем?', 'Рисунки его деталей пропадут. Уровни прокачки останутся, для нового мотора они тоже работают.', [['Удалить', () => { save.engines = save.engines.filter((x) => x !== e); if (!save.engines.length) save.engines.push({ parts: {}, pos: null }); eng = 0; pick = 0; sel = null; explodeT = 1; persist(true); refresh(); tab(back); toast('Мотор удалён'); }], ['Оставить', null, 'main']]); }
+function dropBattery() { modal('Удалить аккумулятор насовсем?', 'Рисунок пропадёт, а уровень прокачки останется. Без аккумулятора машина не поедет, новый можно нарисовать на вкладке «Сборка».', [['Удалить', () => { delete save.car.battery; save.bat = null; pick = 0; sel = null; persist(true); refresh(); tab('bay'); toast('Аккумулятор удалён'); }], ['Оставить', null, 'main']]); }
 function put(id, sh) { if (CARP.includes(id)) save.car[id] = sh; else save.engines[eng].parts[id] = sh; }
 const others = (skip) => { const o = save.engines.filter((e) => e.pos && e !== skip).map((e) => ({ s: e.parts.block, pos: e.pos })); if (save.bat && skip !== 'bat' && save.car.battery) o.push({ s: save.car.battery, pos: save.bat }); return o; };
 function finish(e) { // ставим готовое под капот, если помещается
@@ -145,8 +148,10 @@ function pBay(P) {
   if (!it.length) { P.append(el('h2', '', 'Капот пока пуст'), el('p', '', 'Собери мотор на вкладке «Сборка», и здесь можно будет выбрать ему место.')); return; }
   const ch = el('div', 'chips'); it.forEach((x, i) => ch.append(el('button', i === pick ? 'on' : '', x.n + (x.pos ? '' : ' (склад)'), () => { pick = i; if (!x.pos) { x.pos = findPlace(x.s, others(x.e)); if (x.pos) { persist(true); refresh(); } else toast(x.n + ' не влезает. Подвинь или сними другое'); } tab('bay'); }))); P.append(ch, c);
   const turn = (a) => { if (!cur.pos) return; for (const f of [1, 2, 3, 4, 5, 6]) { const p = { ...cur.pos, r: cur.pos.r + a * f }; if (fits(cur.s, p, others(cur.e))) { cur.pos = p; persist(); refresh(); drawBay(); return; } } toast('Повернуть не хватает места'); };
-  const r = el('div', 'row'); r.append(el('button', '', 'Повернуть', () => turn(Math.PI / 12)), el('button', '', cur.pos ? 'Снять' : 'Поставить', () => { if (cur.pos) cur.pos = null; else { cur.pos = findPlace(cur.s, others(cur.e)); if (!cur.pos) toast('Не влезает: места под капотом мало'); } persist(true); refresh(); tab('bay'); }), el('button', save.hoodOff ? 'on' : '', save.hoodOff ? 'Капот снят' : 'Снять капот', () => { save.hoodOff = !save.hoodOff; persist(true); tab('bay'); })); P.append(r);
+  const r = el('div', 'row'); r.append(el('button', '', cur.pos ? 'Снять на склад' : 'Поставить', () => { if (cur.pos) cur.pos = null; else { cur.pos = findPlace(cur.s, others(cur.e)); if (!cur.pos) toast('Не влезает: места под капотом мало'); } persist(true); refresh(); tab('bay'); }), el('button', '', 'Удалить', () => cur.e === 'bat' ? dropBattery() : dropEngine(cur.e, 'bay')), el('button', '', 'Повернуть', () => turn(Math.PI / 12))); P.append(r);
+  const r4 = el('div', 'row'); if (it.some((x) => x.pos)) r4.append(el('button', '', 'Снять всё на склад', () => { for (const x of it) x.pos = null; persist(true); refresh(); tab('bay'); toast('Под капотом пусто. Нажми на мотор, чтобы вернуть его'); })); r4.append(el('button', save.hoodOff ? 'on' : '', save.hoodOff ? 'Капот снят' : 'Снять капот', () => { save.hoodOff = !save.hoodOff; persist(true); tab('bay'); }));
   const src = cur.e === 'bat' ? save.engines.find(full) : cur.e; if (src) { const r3 = el('div', 'row'); r3.append(el('button', '', 'Ещё один такой мотор', () => { copies(src, 1); tab('bay'); }), el('button', 'main', 'Забить весь капот', () => { copies(src, MAXE); tab('bay'); })); P.append(r3); }
+  P.append(r4);
   let drag = null; c.onpointerdown = (e) => { const [x, y] = bayPt(e), its = items(); drag = null; its.forEach((q, i) => { if (!q.pos) return; const g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); footprint(g, q.s, q.pos, 1); const b = bbox(q.s), near = Math.hypot(q.pos.x - x, q.pos.y - y) < Math.max(9, Math.min(b.w * .06, b.h * .05)); if (g.isPointInPath(x, y) || near) { drag = { q, i, dx: q.pos.x - x, dy: q.pos.y - y, old: q.pos }; } g.restore(); }); if (drag) { c.setPointerCapture(e.pointerId); if (drag.i !== pick) { pick = drag.i; [...ch.children].forEach((b, i) => b.classList.toggle('on', i === pick)); } } drawBay(); };
   c.onpointermove = (e) => { if (!drag) return; const [x, y] = bayPt(e); drag.q.pos = { x: Math.round(x + drag.dx), y: Math.round(y + drag.dy), r: drag.old.r }; bay.bad = !fits(drag.q.s, drag.q.pos, others(drag.q.e)); if (!bay.bad) drag.ok = drag.q.pos; drawBay(); };
   c.onpointerup = c.onpointercancel = () => { if (!drag) return; const moved = drag.i !== pick; if (bay.bad) { drag.q.pos = drag.ok || drag.old; toast('Там не помещается, вернул на ближайшее место'); } bay.bad = false; drag = null; persist(); refresh(); tab('bay'); };
@@ -160,25 +165,39 @@ function drawBay() {
   g.fillStyle = '#1b2040'; g.fillRect(-BAY.w / 2, -BAY.l / 2, BAY.w, BAY.l); g.strokeStyle = '#ffffff22'; g.lineWidth = .4; g.beginPath(); for (let x = -60; x <= 60; x += 10) { g.moveTo(x, -BAY.l / 2); g.lineTo(x, BAY.l / 2); } for (let y = -40; y <= 40; y += 10) { g.moveTo(-BAY.w / 2, y); g.lineTo(BAY.w / 2, y); } g.stroke();
   bay.items().forEach((q, i) => { if (!q.pos) return; footprint(g, q.s, q.pos, 1); g.fillStyle = bay.bad && i === pick ? '#ff4636' : q.e === 'bat' ? '#39b5f2' : tier(save.lv.block || 0).color; g.fill('evenodd'); g.lineWidth = i === pick ? 1.8 : .8; g.strokeStyle = i === pick ? '#ffc821' : '#fff'; g.stroke(); g.fillStyle = '#1a2350'; g.font = '900 8px Rubik,system-ui,sans-serif'; g.fillText(q.e === 'bat' ? 'АКБ' : q.n.slice(6), q.pos.x, q.pos.y + 3); });
 }
-// покупка уровней: сначала самые дешёвые. all: пока хватает денег, иначе по одному уровню каждой детали
-function buy(list, all) {
-  let n = 0, spent = 0, fresh1 = false; const take = (p) => { const l = save.lv[p.id] || 0, c = price(l); if (c > save.money) return false; save.money -= c; spent += c; save.lv[p.id] = l + 1; if (tier(l + 1).name !== tier(l).name) fresh1 = true; n++; return true; }, by = (a, b) => price(save.lv[a.id] || 0) - price(save.lv[b.id] || 0);
-  if (all) while (n < 3000 && take([...list].sort(by)[0])); else for (const p of [...list].sort(by)) if (!take(p)) break;
+// покупка уровней: сначала самые дешёвые. all: пока хватает денег, иначе по k уровней каждой детали. С бесконечными деньгами ничего не списывается
+function buy(list, all, k = 1) {
+  list = list.filter((p) => (save.lv[p.id] || 0) < MAXL); if (!list.length) { toast('Уже максимальный уровень: ' + MAXL); return; } if (save.inf) all = false;
+  let n = 0, spent = 0, fresh1 = false; const take = (p) => { const l = save.lv[p.id] || 0, c = price(l); if (l >= MAXL) return false; if (!save.inf) { if (c > save.money) return false; save.money -= c; spent += c; } save.lv[p.id] = l + 1; if (tier(l + 1).name !== tier(l).name) fresh1 = true; n++; return true; }, by = (a, b) => price(save.lv[a.id] || 0) - price(save.lv[b.id] || 0);
+  if (all) while (n < 3000 && take([...list].sort(by)[0])); else for (const p of [...list].sort(by)) { let i = 0; while (i < k && take(p)) i++; if (!i) break; }
   if (!n) { toast('Не хватает денег. Заработай на трюках и гонках'); return; }
-  persist(); blip(500 + n * 8); if (fresh1) refresh(); else restat(); const P = $('panel'), top = P.scrollTop; tab('up'); P.scrollTop = top; if (list.length > 1) toast('Улучшений: ' + n + ', потрачено ' + fmt(spent)); else if (fresh1) toast('Новый материал: ' + tier(save.lv[list[0].id]).name);
+  persist(); blip(500 + Math.min(n, 90) * 8); if (fresh1) refresh(); else restat(); const P = $('panel'), top = P.scrollTop; tab('up'); P.scrollTop = top; if (list.length > 1) toast('Улучшений: ' + n + (save.inf ? '' : ', потрачено ' + fmt(spent))); else if (fresh1) toast('Новый материал: ' + tier(save.lv[list[0].id]).name);
 }
 function pUp(P) {
-  const s = stats, st = el('div', 'card stats'), hv = have(), list = PARTS.filter((p) => !p.x || hv.includes(p.id)), fast = list.filter((p) => p.acc || p.v), sum = fast.reduce((a, p) => a + price(save.lv[p.id] || 0), 0);
-  [['Скорость', Math.round(s.vmax * 3.6) + ' км/ч'], ['Ускорение', (s.acc / 5.5 * 100).toFixed(0) + '%'], ['Тормоза', (s.brake / 11 * 100).toFixed(0) + '%'], ['До перегрева', Math.round(12 * s.cool) + ' с'], ['Доход', '×' + income(save.lv).toFixed(2)], ['Моторов', mounted().length]].forEach(([a, b]) => { const q = el('span', '', a); q.append(el('b', '', b)); st.append(q); });
-  const r = el('div', 'row two'), b1 = el('button', 'main', 'Всё для скорости +1', () => buy(fast)), b2 = el('button', '', 'На все деньги', () => buy(fast, true)); b1.append(el('small', '', fmt(sum))); b2.append(el('small', '', 'разгон и скорость')); r.append(b1, b2);
-  const g = el('div', 'ups'); list.forEach((p) => { const l = save.lv[p.id] || 0, c = price(l), b = el('button', save.money < c ? 'no' : '', p.name, () => buy([p])); b.append(el('small', '', 'Ур. ' + l + ', ' + tier(l).name), el('b', '', fmt(c))); g.append(b); }); P.append(st, r, g);
+  const s = stats, st = el('div', 'card stats'), hv = have(), list = PARTS.filter((p) => !p.x || hv.includes(p.id)), fast = list.filter((p) => p.acc || p.v), open = fast.filter((p) => (save.lv[p.id] || 0) < MAXL), sum = open.reduce((a, p) => a + price(save.lv[p.id] || 0), 0);
+  [['Скорость', Math.round(Math.min(VCAP, s.vmax) * 3.6) + ' км/ч'], ['Ускорение', (s.acc / 5.5 * 100).toFixed(0) + '%'], ['Тормоза', (s.brake / 11 * 100).toFixed(0) + '%'], ['До перегрева', Math.round(12 * s.cool) + ' с'], ['Доход', '×' + income(save.lv).toFixed(2)], ['Моторов', mounted().length]].forEach(([a, b]) => { const q = el('span', '', a); q.append(el('b', '', b)); st.append(q); });
+  const r = el('div', 'row two'), b1 = el('button', 'main', 'Всё для скорости +1', () => buy(fast)), b2 = el('button', '', 'На все деньги', () => buy(fast, true)); b1.append(el('small', '', !open.length ? 'максимум' : save.inf ? 'бесплатно' : fmt(sum))); b2.append(el('small', '', 'разгон и скорость'));
+  if (save.inf) { const o = list.some((p) => (save.lv[p.id] || 0) < MAXL); for (const k of [1, 10, 100]) { const b = el('button', k === 1 ? 'main' : '', 'Все детали +' + k, () => buy(list, false, k)); b.append(el('small', '', o ? 'бесплатно' : 'максимум')); r.append(b); } } else r.append(b1, b2);
+  const g = el('div', 'ups'); list.forEach((p) => { const l = save.lv[p.id] || 0, c = price(l), top = l >= MAXL, b = el('button', !top && !save.inf && save.money < c ? 'no' : '', p.name, () => buy([p])); b.append(el('small', '', 'Ур. ' + l + ', ' + tier(l).name), el('b', '', top ? 'Максимум' : save.inf ? 'Бесплатно' : fmt(c))); g.append(b); }); P.append(st, r, g);
   if (hv.length < EXTRA.length) P.append(el('p', '', 'Ещё ' + (EXTRA.length - hv.length) + ' деталей тюнинга можно поставить на вкладке «Сборка».'));
 }
 function pPaint(P) {
   const W = [['none', 'Без спойлера', 'Обычная езда: можно и боком, и сальто.'], ['small', 'Маленький', 'Держит дорогу как большой, но едет боком: газ и руль сразу срывают корму. На ходу убирается в багажник кнопкой «Спойлер», и машина едет как обычная.'], ['big', 'Большой', 'Машина приклеена к земле и поворачивает как по рельсам. Дрифта почти нет. С любым спойлером сальто только с трамплинов.']];
   const wr = el('div', 'row'); W.forEach(([k, n]) => wr.append(el('button', save.wing === k ? 'on' : '', n, () => { save.wing = k; wingK = 1; poseWing(car, k, 1); persist(); blip(600); tab('paint'); }))); P.append(el('h2', '', 'Спойлер'), wr, el('p', '', W.find((q) => q[0] === save.wing)[2]));
   P.append(el('h2', '', 'Цвет кузова')); const g = el('div', 'sw'); ['#ff3b30', '#ff8a1f', '#ffc821', '#2fc45f', '#12b5c9', '#2e6bff', '#8a4dff', '#ff5fa8', '#ffffff', '#c9d2e0', '#6b7489', '#23283d', '#7a1f2b', '#0f5c4a', '#b8ff3c', '#8a5a34'].forEach((c) => { const b = el('button', save.color === c ? 'on' : '', '', () => { save.color = c; car.paint.color.set(c); persist(); tab('paint'); }); b.style.background = c; b.setAttribute('aria-label', 'Цвет ' + c); g.append(b); }); P.append(g);
-  P.append(el('p', '', 'Проведи пальцем по гаражу слева, чтобы повернуть машину.'), el('button', '', 'Перенести сохранение', transfer), el('button', '', 'Начать игру заново', () => modal('Начать заново?', 'Сотрутся деньги, уровни и все рисунки.', [['Стереть всё', () => { const r = save.rev; save = fresh(); save.rev = r; eng = 0; sel = null; persist(true); refresh(); tab('build'); }], ['Оставить', null, 'main']])));
+  P.append(el('p', '', 'Проведи пальцем по гаражу слева, чтобы повернуть машину.'));
+}
+// всё остальное: код, перенос, начать заново
+function pMore(P) {
+  P.append(el('h2', '', 'Секретный код')); const f = el('div', 'codes'), i = el('input'); i.type = 'text'; i.placeholder = 'Впиши код'; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); i.setAttribute('aria-label', 'Секретный код'); i.enterKeyHint = 'done';
+  const go = () => { const t = i.value.trim(); i.blur(); scrollTo(0, 0); if (/^MOTOR1:/.test(t)) return load(t); if (t.toLowerCase() !== 'crocodill') { toast(t ? 'Такого кода нет' : 'Сначала впиши код'); return; } if (save.inf) { toast('Деньги и так бесконечные'); return; } save.inf = true; persist(true); blip(990); tab('more'); toast('Деньги теперь бесконечные, трать сколько хочешь'); };
+  i.onkeydown = (e) => { if (e.key === 'Enter') go(); }; f.append(i, el('button', 'main', 'Ввести', go)); P.append(f);
+  if (save.inf) P.append(el('p', '', 'Бесконечные деньги включены. Обычных при этом ' + fmt(save.money) + ', они не тратятся.'), el('button', '', 'Выключить бесконечные деньги', () => { save.inf = false; persist(true); tab('more'); toast('Деньги снова обычные'); }));
+  P.append(el('h2', '', 'Сохранение'), el('p', '', 'Игра сохраняется сама. Кодом прогресс можно перенести в другое место.'), el('button', '', 'Перенести сохранение', transfer), el('h2', '', 'Новая игра'), el('p', '', 'Всё сначала: пустой гараж, 600 ₴, нулевые уровни.'), el('button', 'bad', 'Начать игру заново', () => modal('Начать игру заново?', 'Сотрётся всё: деньги, бесконечные деньги, уровни, моторы, рисунки, цвет, спойлер и победы в гонках. Вернуть будет нельзя.', [['Стереть всё', restart], ['Оставить', null, 'main']])));
+}
+function restart() {
+  race.stop(); const r = save.rev; save = fresh(); save.rev = r; eng = pick = trip = nWait = 0; sel = null; explode = explodeT = 1; wingOut = true; wingK = 1; phys.hot = false; phys.heat = 0; phys.nitro = 0; phys.auto = save.auto; $('bSnd').classList.toggle('off', !save.snd); $('tricks').replaceChildren(); hudM();
+  persist(true); refresh(); tab('build'); toast('Новая игра началась. Собери первый мотор');
 }
 
 // ---------- перенос сохранения между браузером и приложением ----------
@@ -190,9 +209,9 @@ function transfer() {
 const okShape = (s) => s && Array.isArray(s.polys) && s.polys.length && s.polys.every((p) => [p.o, ...p.h].every((f) => Array.isArray(f) && f.length > 5 && f.every(Number.isFinite)));
 const okPos = (p) => p === null || p && [p.x, p.y, p.r].every(Number.isFinite);
 function load(t) {
-  let s = null; try { s = JSON.parse(t.trim().replace(/^MOTOR1:/, '')); if (!(s.v === 1 && Number.isFinite(s.money) && s.engines.length && s.engines.every((e) => okPos(e.pos) && Object.values(e.parts).every(okShape)) && Object.values(s.car).every(okShape) && okPos(s.bat) && Object.values(s.lv).every((n) => Number.isInteger(n) && n >= 0) && /^#[0-9a-f]{6}$/i.test(s.color))) s = null; else if (!['none', 'small', 'big'].includes(s.wing)) s.wing = 'none'; } catch (e) { s = null; }
+  let s = null; try { s = JSON.parse(t.trim().replace(/^MOTOR1:/, '')); if (!(s.v === 1 && Number.isFinite(s.money) && s.engines.length && s.engines.every((e) => okPos(e.pos) && Object.values(e.parts).every(okShape)) && Object.values(s.car).every(okShape) && okPos(s.bat) && Object.values(s.lv).every((n) => Number.isInteger(n) && n >= 0) && /^#[0-9a-f]{6}$/i.test(s.color))) s = null; else if (!['none', 'small', 'big'].includes(s.wing)) s.wing = 'none'; if (s) { s.inf = s.inf === true; for (const k in s.lv) s.lv[k] = Math.min(MAXL, s.lv[k]); } } catch (e) { s = null; }
   if (!s) { toast('Код не подошёл. Скопируй его целиком'); return; }
-  modal('Загрузить это сохранение?', 'В нём ' + fmt(s.money) + ' и моторов: ' + s.engines.length + '. Текущий прогресс здесь заменится.', [['Загрузить', () => { const r = Math.max(save.rev, s.rev || 0); save = { ...fresh(), ...s, rev: r }; eng = 0; sel = null; persist(true); refresh(); tab('paint'); toast('Сохранение загружено'); }, 'main'], ['Отмена', null]]);
+  modal('Загрузить это сохранение?', 'В нём ' + (s.inf ? 'бесконечные деньги' : fmt(s.money)) + ' и моторов: ' + s.engines.length + '. Текущий прогресс здесь заменится.', [['Загрузить', () => { const r = Math.max(save.rev, s.rev || 0); save = { ...fresh(), ...s, rev: r }; eng = 0; sel = null; persist(true); refresh(); tab('paint'); toast('Сохранение загружено'); }, 'main'], ['Отмена', null]]);
 }
 
 // ---------- рисование ----------
@@ -269,7 +288,7 @@ const R = {
     if (race.on) return; const v = phys.speed * 3.6 / REAL; if (frames % 10 === 0) { $('bRace').hidden = v > 12; this.s = atStrip(); if (!this.s && this.on) this.off(); } if (!this.s) return;
     if (v < 1.5) { if (!this.arm) { this.arm = true; this.on = false; this.show([['Замер', 'жми газ']]); } return; }
     if (this.arm) { this.arm = false; this.on = true; this.t = this.top = 0; this.m = {}; this.x = phys.p.x; this.z = phys.p.z; }
-    if (!this.on) return; this.t += dt; this.top = Math.max(this.top, v); const d = Math.hypot(phys.p.x - this.x, phys.p.z - this.z) / REAL, m = this.m;
+    if (!this.on) return; this.t += dt; this.top = Math.min(VCAP * 3.6, Math.max(this.top, v)); const d = Math.hypot(phys.p.x - this.x, phys.p.z - this.z) / REAL, m = this.m;
     for (const k of [100, 200, 300]) if (v >= k && !m[k]) m[k] = this.t; for (const k of [402, 1000]) if (d >= k && !m['d' + k]) m['d' + k] = this.t;
     if (frames % 6 === 0) this.show([['Время', this.t], ['0–100', m[100]], ['0–200', m[200]], ['0–300', m[300]], ['402 м', m.d402], ['1 км', m.d1000], ['Максимум', Math.round(this.top) + ' км/ч']].filter((q) => q[1]));
   },
@@ -315,7 +334,7 @@ addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = 1; if 
 // Экран бывает повёрнут стилями, и родная прокрутка телефона путает направления, поэтому листаем сами
 function scroller(p) {
   let id = null, y0 = 0, s0 = 0, drag = false, v = 0, lt = 0, ly = 0, raf = 0, block = 0, pos = 0;
-  p.addEventListener('pointerdown', (e) => { cancelAnimationFrame(raf); if (e.target.closest('#bay,textarea')) return; if (Math.abs(v) > .15) block = performance.now(); id = e.pointerId; y0 = ly = local(e)[1]; s0 = p.scrollTop; drag = false; v = 0; lt = performance.now(); });
+  p.addEventListener('pointerdown', (e) => { cancelAnimationFrame(raf); if (e.target.closest('#bay,textarea,input')) return; if (Math.abs(v) > .15) block = performance.now(); id = e.pointerId; y0 = ly = local(e)[1]; s0 = p.scrollTop; drag = false; v = 0; lt = performance.now(); });
   addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const y = local(e)[1], n = performance.now(); if (!drag) { if (Math.abs(y - y0) < 7) return; drag = true; y0 = ly = y; s0 = p.scrollTop; } v = v * .5 + .5 * (ly - y) / Math.max(4, n - lt); lt = n; ly = y; p.scrollTop = s0 - (y - y0); });
   const end = (e) => { if (e.pointerId !== id) return; id = null; if (!drag) return; const n = performance.now(); block = n; if (n - lt > 90) v = 0; pos = p.scrollTop; let q = n; const go = (t) => { const d = Math.min(40, Math.max(0, t - q)); q = t; pos += v * d; v *= Math.exp(-d * .0035); p.scrollTop = pos; if (Math.abs(v) > .03 && pos > 0 && pos < p.scrollHeight - p.clientHeight) raf = requestAnimationFrame(go); else v = 0; }; raf = requestAnimationFrame(go); };
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
@@ -326,7 +345,7 @@ scroller($('panel')); scroller(document.querySelector('#draw aside')); scroller(
 // ---------- деньги и трюки ----------
 const say = (t, m) => { const p = el('p', '', t + ' '); if (m) p.append(el('b', '', '+' + fmt(m))); const b = $('tricks'); b.append(p); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => p.remove(), 1900); };
 const pay = (t, m) => { m = Math.round(m * income(save.lv) / 5) * 5; if (m <= 0) return; save.money += m; trip += m; dirty = true; T.save = 1; say(t, m); hudM(); blip(880); };
-const hudM = () => { $('money').textContent = fmt(save.money); $('trip').textContent = trip ? 'за выезд +' + fmt(trip) : ''; };
+const hudM = () => { $('money').textContent = cash(); $('trip').textContent = trip ? 'за выезд +' + fmt(trip) : ''; };
 const T = {
   reset() { Object.assign(this, { t: 0, d: 0, pitch: 0, roll: 0, yaw: 0, x: 0, z: 0, y: 0, drift: 0, dt: 0, ramp: null, junk: 0, jt: 0, still: 0, save: 0 }); },
   bank() { if (this.drift > 20) pay('Занос', this.drift); this.drift = 0; if (this.junk) pay('Погром', this.junk); this.junk = 0; },
@@ -409,7 +428,7 @@ function audio() { if (!ready()) return; const t = A.c.currentTime, r = phys.rpm
 // ---------- приборы ----------
 let sMax = 200; const NS = (s) => s, pol = (c, r, a) => [c + r * Math.cos(a), c + r * Math.sin(a)], A0 = 2.45, A1 = 4.7 + 2.27;
 function dial(id, S, max, step, lab, red) { const c = S / 2, R = c - 6; let h = `<circle cx="${c}" cy="${c}" r="${c - 2}" fill="#1a2350e0" stroke="#fff" stroke-width="3"/>`; const ang = (v) => A0 + (A1 - A0) * v / max; if (red) { const a = pol(c, R - 3, ang(red)), b = pol(c, R - 3, A1); h += `<path d="M${a}A${R - 3} ${R - 3} 0 0 1 ${b}" stroke="#ff4636" stroke-width="7" fill="none"/>`; } for (let v = 0; v <= max + .01; v += step / 2) { const big = Math.round(v / step * 2) % 2 === 0, a = ang(v), p = pol(c, R, a), q = pol(c, R - (big ? 9 : 5), a); h += `<path d="M${p}L${q}" stroke="#fff" stroke-width="${big ? 2.4 : 1.2}"/>`; if (big) { const t = pol(c, R - 17, a); h += `<text x="${t[0]}" y="${t[1] + 3}">${Math.round(v)}</text>`; } } h += `<g class="nd"><path d="M${c - 8} ${c - 2.4}L${c + R - 13} ${c}L${c - 8} ${c + 2.4}Z" fill="#ff4636"/></g><circle cx="${c}" cy="${c}" r="6" fill="#fff"/><text class="big" x="${c}" y="${c + (S > 130 ? 34 : 30)}" style="font-size:${S > 130 ? 25 : 22}px;font-weight:900">0</text><text x="${c}" y="${c + (S > 130 ? 47 : 42)}">${lab}</text>`; $(id).innerHTML = h; return { n: $(id).querySelector('.nd'), t: $(id).querySelector('.big'), set(v, s) { this.n.setAttribute('transform', `rotate(${ang(Math.min(v, max)) * 57.2958} ${c} ${c})`); if (this.o !== s) this.t.textContent = this.o = s; } }; }
-let gS, gT; function buildGauges() { const top = stats.vmax * 3.6 * 1.25, st = [20, 40, 50, 100, 200, 500, 1000].find((s) => top / s <= 9) || 2000; sMax = Math.ceil(top / st) * st; gS = dial('speedo', 140, sMax, st, 'км/ч'); gT = dial('tach', 120, 8, 1, 'об/мин ×1000', 7); }
+let gS, gT; function buildGauges() { const top = Math.min(VCAP * 3.6, stats.vmax * 3.6 * 1.25), st = [20, 40, 50, 100, 200, 500, 1000].find((s) => top / s <= 9) || 2000; sMax = Math.ceil(top / st) * st; gS = dial('speedo', 140, sMax, st, 'км/ч'); gT = dial('tach', 120, 8, 1, 'об/мин ×1000', 7); }
 
 // ---------- камера и кадр ----------
 let camYaw = 0, nWait = 0, wingOut = true, wingK = 1, shake = 0, fov = 62, acc = 0, last = 0, slow = 0, frames = 0, smokeT = 0, bodyRoll = 0; const PH = 1 / 120;
@@ -447,7 +466,7 @@ function camera(dt) {
   cam.position.copy(cp); if (shake > .01) cam.position.add(v1.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(shake)); cam.lookAt(c.p.x + Math.sin(camYaw) * 2.2, c.p.y + .75, c.p.z + Math.cos(camYaw) * 2.2);
 }
 function hud() {
-  const kmh = phys.speed * 3.6 / REAL; gS.set(kmh, Math.round(kmh)); const g = phys.reverse ? 'R' : phys.gear; gT.set(phys.rpm * 7.6, g); const t = $('temp').firstElementChild; t.style.height = phys.heat * 97 + '%'; t.style.background = phys.heat > .75 ? '#ff4636' : phys.heat > .45 ? '#ffc821' : '#39b5f2'; $('fireglow').style.opacity = phys.hot ? .45 + Math.sin(last * .008) * .2 : 0;
+  const kmh = Math.min(VCAP * 3.6, phys.speed * 3.6 / REAL); gS.set(kmh, Math.round(kmh)); const g = phys.reverse ? 'R' : phys.gear; gT.set(phys.rpm * 7.6, g); const t = $('temp').firstElementChild; t.style.height = phys.heat * 97 + '%'; t.style.background = phys.heat > .75 ? '#ff4636' : phys.heat > .45 ? '#ffc821' : '#39b5f2'; $('fireglow').style.opacity = phys.hot ? .45 + Math.sin(last * .008) * .2 : 0;
 }
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw || .016, .001, .05); frames++;
