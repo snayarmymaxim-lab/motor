@@ -80,10 +80,20 @@ async function connect(env, origin) {
 const DONE = `Готово, бот подключён! 🐊<br><br>Напиши @${BOT_NAME} «привет»: он ответит двумя кнопками.`;
 const ASK = `Вставь сюда токен бота @${BOT_NAME} и нажми кнопку.`;
 
+// закрытое хранилище токена: снаружи к нему не попасть, пользуется только сам бот
+export class Vault {
+  constructor(state) { this.storage = state.storage; }
+  async fetch(request) {
+    if (request.method === "PUT") await this.storage.put("token", await request.text());
+    return new Response(await this.storage.get("token") || "");
+  }
+}
+const vault = bindings => bindings.VAULT.get(bindings.VAULT.idFromName("main"));
+
 export default {
   async fetch(request, bindings) {
     const url = new URL(request.url);
-    const token = bindings.BOT_TOKEN || (bindings.STORE && await bindings.STORE.get("token"));
+    const token = bindings.BOT_TOKEN || await (await vault(bindings).fetch("https://vault/")).text();
     const env = { BOT_TOKEN: token };
 
     if (url.pathname === "/hook" && request.method === "POST") {
@@ -102,7 +112,7 @@ export default {
       const me = await telegram({ BOT_TOKEN: fresh }, "getMe", {});
       if (!me.ok) return page("Telegram не принял этот токен. " + ASK, true, 400);
       if (me.result.username.toLowerCase() !== BOT_NAME.toLowerCase()) return page("Это токен другого бота. " + ASK, true, 400);
-      await bindings.STORE.put("token", fresh);
+      await vault(bindings).fetch("https://vault/", { method: "PUT", body: fresh });
       const result = await connect({ BOT_TOKEN: fresh }, url.origin);
       return result.ok ? page(DONE) : page("Токен сохранён, но Telegram ответил ошибкой. Открой страницу ещё раз.", false, 502);
     }

@@ -3,6 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-10-01"
 workers_dev = true
 
-# закрытое хранилище для токена, Cloudflare создаёт его сам
-[[kv_namespaces]]
-binding = "STORE"
+# закрытое хранилище для токена
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "Vault"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vault"]
