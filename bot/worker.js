@@ -1,8 +1,10 @@
 // Бот @Crocoflowerbot для Cloudflare Workers.
 // Пишешь в личном чате ".крокодил" или ".цветок" - вместо команды появляется кнопка "Открыть".
-// Переписку бот не сохраняет. Токен сюда НЕ вставлять: он хранится в секрете BOT_TOKEN.
+// Переписку бот не сохраняет. Токен сюда НЕ вставлять: его вводят на странице
+// самого бота, и он хранится в закрытом хранилище Cloudflare (или в секрете BOT_TOKEN).
 
 const SITE = "https://snayarmymaxim-lab.github.io/motor";
+const BOT_NAME = "Crocoflowerbot";     // примем токен только от этого бота
 const COMMANDS = {
   ".крокодил": { text: "🐊 Для тебя крокодил", url: SITE + "/croco/" },
   ".цветок": { text: "🌹 Для тебя цветок", url: SITE + "/flower/" },
@@ -53,24 +55,39 @@ async function onBotMessage(env, msg) {
   });
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (!env.BOT_TOKEN) return new Response("Не добавлен секрет BOT_TOKEN");
-    const secret = await secretFor(env.BOT_TOKEN);
+function page(text, form = false, status = 200) {
+  const html = `<!DOCTYPE html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${BOT_NAME}</title>
+<style>body{font:17px/1.5 -apple-system,Roboto,Arial,sans-serif;background:#0b0f0c;color:#eef5ee;margin:0;padding:48px 20px;max-width:440px}
+input,button{box-sizing:border-box;width:100%;padding:15px;border-radius:12px;font-size:17px;border:1px solid #37443a;background:#151c17;color:#fff}
+button{margin-top:12px;border:0;background:#2fae55;font-weight:600}</style>
+<p>${text}</p>${form ? `<form method="post" action="/token"><input type="password" name="token" aria-label="Токен бота"
+placeholder="Токен от BotFather" autocomplete="off" required><button>Подключить бота</button></form>` : ""}</html>`;
+  return new Response(html, { status, headers: {
+    "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer",
+    "x-robots-tag": "noindex", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+  } });
+}
 
-    // достаточно один раз открыть адрес бота в браузере, и он подключится к Telegram
-    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/setup")) {
-      const result = await telegram(env, "setWebhook", {
-        url: url.origin + "/hook",
-        secret_token: secret,
-        allowed_updates: ["message", "business_message"],
-      });
-      return new Response(result.ok ? "Готово, бот подключён!" : "Ошибка: " + result.description);
-    }
+async function connect(env, origin) {
+  return telegram(env, "setWebhook", {
+    url: origin + "/hook",
+    secret_token: await secretFor(env.BOT_TOKEN),
+    allowed_updates: ["message", "business_message"],
+  });
+}
+
+const DONE = `Готово, бот подключён! 🐊<br><br>Напиши @${BOT_NAME} «привет»: он ответит двумя кнопками.`;
+const ASK = `Вставь сюда токен бота @${BOT_NAME} и нажми кнопку.`;
+
+export default {
+  async fetch(request, bindings) {
+    const url = new URL(request.url);
+    const token = bindings.BOT_TOKEN || (bindings.STORE && await bindings.STORE.get("token"));
+    const env = { BOT_TOKEN: token };
 
     if (url.pathname === "/hook" && request.method === "POST") {
-      if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== secret) {
+      if (!token || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== await secretFor(token)) {
         return new Response("Нет доступа", { status: 403 });
       }
       const update = await request.json();
@@ -78,6 +95,23 @@ export default {
       else if (update.message) await onBotMessage(env, update.message);
       return new Response("ok");
     }
-    return new Response("Бот работает");
+
+    if (url.pathname === "/token" && request.method === "POST") {
+      const fresh = String((await request.formData()).get("token") || "").trim();
+      if (!/^\d+:[\w-]{30,}$/.test(fresh)) return page("Это не похоже на токен. Скопируй его целиком. " + ASK, true, 400);
+      const me = await telegram({ BOT_TOKEN: fresh }, "getMe", {});
+      if (!me.ok) return page("Telegram не принял этот токен. " + ASK, true, 400);
+      if (me.result.username.toLowerCase() !== BOT_NAME.toLowerCase()) return page("Это токен другого бота. " + ASK, true, 400);
+      await bindings.STORE.put("token", fresh);
+      const result = await connect({ BOT_TOKEN: fresh }, url.origin);
+      return result.ok ? page(DONE) : page("Токен сохранён, но Telegram ответил ошибкой. Открой страницу ещё раз.", false, 502);
+    }
+
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/token")) {
+      if (!token) return page(ASK, true);
+      const result = await connect(env, url.origin);
+      return result.ok ? page(DONE) : page("Старый токен не работает. " + ASK, true);
+    }
+    return new Response("Не найдено", { status: 404 });
   },
 };
