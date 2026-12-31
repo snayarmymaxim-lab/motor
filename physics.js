@@ -12,9 +12,9 @@ const NITRO = 5, NITRO_T = 5, NITRO_WAIT = 60, OVER = (d) => Math.min(14, d * .4
 
 const REAL = 250 / 300; // на приборах 300, а по миру машина едет как на 250. Метры и разгон уменьшены так же, поэтому все цифры прежние
 const VCAP = 700; // предел скорости мира, м/с по прибору (2520 км/ч)
-const realStats = (s) => ({ ...s, vmax: s.vmax * REAL, acc: s.acc * REAL });
+const realStats = (s) => ({ ...s, vmax: Math.min(s.vmax, VCAP * 1.3) * REAL, acc: Math.min(s.acc, 1700) * REAL, brake: Math.min(s.brake, 300) }); // на огромных уровнях физика получает безопасный потолок
 class Bot { // соперник: та же формула разгона, едет по своей полосе
-  constructor(stats, skill, lane, nitroAt) { this.cap = VCAP * REAL * skill; this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
+  constructor(stats, skill, lane, nitroAt) { this.cap = VCAP * REAL * Math.min(skill, .985); this.acc = stats.acc * skill; this.vmax = stats.vmax * skill; this.x = this.lane = lane; this.z = -3; this.v = 0; this.vx = 0; this.gear = 1; this.shift = 0; this.na = nitroAt; this.nitro = false; this.a = 0; }
   step(dt, t) {
     this.nitro = t >= this.na && t < this.na + NITRO_T; const k = this.nitro ? NITRO : 1, vm = Math.min(this.vmax * k, this.cap), base = this.v / vm; this.shift = Math.max(0, this.shift - dt);
     if (!this.shift) { if (this.gear < 6 && base > GEARS[this.gear] * .9) { this.gear++; this.shift = .22; } else if (this.gear > 1 && base < GEARS[this.gear - 1] * .72) { this.gear--; this.shift = .15; } }
@@ -266,7 +266,7 @@ function calcStats(lv, engines, have = []) { // have: какой тюнинг с
   const ex = Math.max(0, engines - 1);
   return { acc: 5.5 * a * (1 + .12 * ex), vmax: 32 * v * (1 + .06 * ex), brake: 11 * b, cool: c };
 }
-const MAXL = 1000; // выше прокачивать нечего: скорость мира уже на пределе
+const MAXL = 1e6;
 const income = (lv) => 1 + .03 * PARTS.reduce((s, p) => s + (lv[p.id] || 0), 0); // каждый уровень любой детали: +3% к деньгам за трюки
 const price = (l) => Math.round(120 * Math.pow(1.13, l) / 10) * 10;
 if (typeof module !== 'undefined') module.exports = { Car, PARTS, calcStats, price };

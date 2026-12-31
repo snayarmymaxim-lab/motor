@@ -1,5 +1,5 @@
 {
-const $ = (i) => document.getElementById(i), root = $('root'), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), fmt = (n) => { let t = '', m = n; if (n >= 1e15) { const e = Math.floor(Math.log10(n)); m = null; t = (n / 10 ** e).toFixed(1).replace('.', ',') + '×10^' + e; } return (m === null ? t : Math.round(m).toString().replace(/\B(?=(\d{3})+$)/g, ' ')) + ' ₴'; }, cash = () => save.inf ? '∞ ₴' : fmt(save.money);
+const $ = (i) => document.getElementById(i), root = $('root'), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), num = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ' '), fmt = (n) => { if (!Number.isFinite(n)) return '∞ ₴'; let t = '', m = n; if (n >= 1e15) { const e = Math.floor(Math.log10(n)); m = null; t = (n / 10 ** e).toFixed(1).replace('.', ',') + '×10^' + e; } return (m === null ? t : Math.round(m).toString().replace(/\B(?=(\d{3})+$)/g, ' ')) + ' ₴'; }, cash = () => save.inf ? '∞ ₴' : fmt(save.money);
 const CARP = ['battery', 'diff', 'brakes', 'radiator'], ALL = [...ENGINE, ...CARP], nameOf = (id) => PARTS.find((p) => p.id === id).name;
 
 // ---------- сохранение: телефон + облако ----------
@@ -174,18 +174,20 @@ function drawBay() {
 }
 // покупка уровней: сначала самые дешёвые. all: пока хватает денег, иначе по k уровней каждой детали. С бесконечными деньгами ничего не списывается
 function buy(list, all, k = 1) {
-  list = list.filter((p) => (save.lv[p.id] || 0) < MAXL); if (!list.length) { toast('Уже максимальный уровень: ' + MAXL); return; } if (save.inf) all = false;
-  let n = 0, spent = 0, fresh1 = false; const take = (p) => { const l = save.lv[p.id] || 0, c = price(l); if (l >= MAXL) return false; if (!save.inf) { if (c > save.money) return false; save.money -= c; spent += c; } save.lv[p.id] = l + 1; if (tier(l + 1).name !== tier(l).name) fresh1 = true; n++; return true; }, by = (a, b) => price(save.lv[a.id] || 0) - price(save.lv[b.id] || 0);
-  if (all) while (n < 3000 && take([...list].sort(by)[0])); else for (const p of [...list].sort(by)) { let i = 0; while (i < k && take(p)) i++; if (!i) break; }
+  list = list.filter((p) => (save.lv[p.id] || 0) < MAXL); if (!list.length) { toast('Уже максимальный уровень: ' + num(MAXL)); return; } if (save.inf) all = false;
+  let n = 0, spent = 0, fresh1 = false;
+  if (save.inf) for (const p of list) { const l = save.lv[p.id] || 0, to = Math.min(MAXL, l + k); if (tier(to).name !== tier(l).name) fresh1 = true; save.lv[p.id] = to; n += to - l; }
+  const take = (p) => { const l = save.lv[p.id] || 0, c = price(l); if (l >= MAXL || c > save.money) return false; save.money -= c; spent += c; save.lv[p.id] = l + 1; if (tier(l + 1).name !== tier(l).name) fresh1 = true; n++; return true; }, by = (a, b) => (save.lv[a.id] || 0) - (save.lv[b.id] || 0);
+  if (save.inf); else if (all) while (n < 3000 && take([...list].sort(by)[0])); else for (const p of [...list].sort(by)) { let i = 0; while (i < k && take(p)) i++; if (!i) break; }
   if (!n) { toast('Не хватает денег. Заработай на трюках и гонках'); return; }
-  persist(); blip(500 + Math.min(n, 90) * 8); if (fresh1) refresh(); else restat(); const P = $('panel'), top = P.scrollTop; tab('up'); P.scrollTop = top; if (list.length > 1) toast('Улучшений: ' + n + (save.inf ? '' : ', потрачено ' + fmt(spent))); else if (fresh1) toast('Новый материал: ' + tier(save.lv[list[0].id]).name);
+  persist(); blip(500 + Math.min(n, 90) * 8); if (fresh1) refresh(); else restat(); const P = $('panel'), top = P.scrollTop; tab('up'); P.scrollTop = top; if (list.length > 1) toast('Улучшений: ' + num(n) + (save.inf ? '' : ', потрачено ' + fmt(spent))); else if (fresh1) toast('Новый материал: ' + tier(save.lv[list[0].id]).name);
 }
 function pUp(P) {
   const s = stats, st = el('div', 'card stats'), hv = have(), list = PARTS.filter((p) => !p.x || hv.includes(p.id)), fast = list.filter((p) => p.acc || p.v), open = fast.filter((p) => (save.lv[p.id] || 0) < MAXL), sum = open.reduce((a, p) => a + price(save.lv[p.id] || 0), 0);
-  [['Скорость', Math.round(Math.min(VCAP, s.vmax) * 3.6) + ' км/ч'], ['Ускорение', (s.acc / 5.5 * 100).toFixed(0) + '%'], ['Тормоза', (s.brake / 11 * 100).toFixed(0) + '%'], ['До перегрева', Math.round(12 * s.cool) + ' с'], ['Доход', '×' + income(save.lv).toFixed(2)], ['Моторов', mounted().length]].forEach(([a, b]) => { const q = el('span', '', a); q.append(el('b', '', b)); st.append(q); });
+  [['Скорость', Math.round(Math.min(VCAP, s.vmax) * 3.6) + ' км/ч'], ['Ускорение', num(s.acc / 5.5 * 100) + '%'], ['Тормоза', num(s.brake / 11 * 100) + '%'], ['До перегрева', num(12 * s.cool) + ' с'], ['Доход', '×' + (income(save.lv) < 1000 ? income(save.lv).toFixed(2) : num(income(save.lv)))], ['Моторов', mounted().length]].forEach(([a, b]) => { const q = el('span', '', a); q.append(el('b', '', b)); st.append(q); });
   const r = el('div', 'row two'), b1 = el('button', 'main', 'Всё для скорости +1', () => buy(fast)), b2 = el('button', '', 'На все деньги', () => buy(fast, true)); b1.append(el('small', '', !open.length ? 'максимум' : save.inf ? 'бесплатно' : fmt(sum))); b2.append(el('small', '', 'разгон и скорость'));
-  if (save.inf) { const o = list.some((p) => (save.lv[p.id] || 0) < MAXL); for (const k of [1, 10, 100]) { const b = el('button', k === 1 ? 'main' : '', 'Все детали +' + k, () => buy(list, false, k)); b.append(el('small', '', o ? 'бесплатно' : 'максимум')); r.append(b); } } else r.append(b1, b2);
-  const g = el('div', 'ups'); list.forEach((p) => { const l = save.lv[p.id] || 0, c = price(l), top = l >= MAXL, b = el('button', !top && !save.inf && save.money < c ? 'no' : '', p.name, () => buy([p])); b.append(el('small', '', 'Ур. ' + l + ', ' + tier(l).name), el('b', '', top ? 'Максимум' : save.inf ? 'Бесплатно' : fmt(c))); g.append(b); }); P.append(st, r, g);
+  if (save.inf) { const o = list.some((p) => (save.lv[p.id] || 0) < MAXL); r.classList.add('four'); for (const k of [1, 100, 10000, MAXL]) { const b = el('button', k === 1 ? 'main' : '', k === MAXL ? 'Всё до максимума' : 'Все детали +' + num(k), () => buy(list, false, k)); b.append(el('small', '', o ? 'бесплатно' : 'максимум')); r.append(b); } } else r.append(b1, b2);
+  const g = el('div', 'ups'); list.forEach((p) => { const l = save.lv[p.id] || 0, c = price(l), top = l >= MAXL, b = el('button', !top && !save.inf && save.money < c ? 'no' : '', p.name, () => buy([p])); b.append(el('small', '', 'Ур. ' + num(l) + ', ' + tier(l).name), el('b', '', top ? 'Максимум' : save.inf ? 'Бесплатно' : fmt(c))); g.append(b); }); P.append(st, r, g);
   if (hv.length < EXTRA.length) P.append(el('p', '', 'Ещё ' + (EXTRA.length - hv.length) + ' деталей тюнинга можно поставить на вкладке «Сборка».'));
 }
 function pPaint(P) {
