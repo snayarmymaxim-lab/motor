@@ -8,6 +8,15 @@ workers_dev = true
 name = "VAULT"
 class_name = "Vault"
 
+# игроки Кроко-взлома и бои по сети
+[[durable_objects.bindings]]
+name = "ARENA"
+class_name = "Arena"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Vault"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Arena"]

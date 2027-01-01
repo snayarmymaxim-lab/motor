@@ -3,6 +3,8 @@
 // Переписку бот не сохраняет. Токен сюда НЕ вставлять: его вводят на странице
 // самого бота, и он хранится в закрытом хранилище Cloudflare (или в секрете BOT_TOKEN).
 
+export { Arena } from "./arena.js";   // игра по сети
+
 const SITE = "https://snayarmymaxim-lab.github.io/motor";
 const BOT_NAME = "Crocoflowerbot";     // примем токен только от этого бота
 const COMMANDS = {
@@ -115,6 +117,7 @@ const vault = bindings => bindings.VAULT.get(bindings.VAULT.idFromName("main"));
 export default {
   async fetch(request, bindings) {
     const url = new URL(request.url);
+    if (url.pathname === "/game") return bindings.ARENA.get(bindings.ARENA.idFromName("main")).fetch(request);
     const token = bindings.BOT_TOKEN || await (await vault(bindings).fetch("https://vault/")).text();
     const env = { BOT_TOKEN: token };
 
