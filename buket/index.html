@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Букет для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async onload="initTelegram()"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #050203; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif; color: #f6e6df; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  h1 { position: fixed; top: 24px; left: 0; right: 0; text-align: center; font-weight: 300; font-size: 20px; letter-spacing: .5px; pointer-events: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(74px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: #a98d86; pointer-events: none; transition: opacity .8s; }
+  #nav { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+  #nav a { padding: 10px 13px; white-space: nowrap; border: 1px solid #3a2527; border-radius: 99px; color: #d3bcb6; font-size: 14px; text-decoration: none; background: #120809; }
+  #nav a.on { color: #fff; border-color: #e0526a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<h1 id="title"></h1>
+<div id="hint">Проведи пальцем: поворот. Коснись: лепестки</div>
+<nav id="nav"><a href="../flower/" aria-label="Цветок">🌹</a><a href="../croco/" aria-label="Крокодил">🐊</a><a href="../ny/" aria-label="2027">🎄</a><a href="../buket/" class="on">💐 Букет</a></nav>
+<script>
+// ===== МОЖНО МЕНЯТЬ =====
+const TITLE = "для тебя";                  // надпись сверху
+const WORD = "для*тебя*";                  // из этих букв собран букет
+const TULIPS = [[.86, .07, .13], [.96, .34, .46], [1, .80, .70]];   // цвета тюльпанов: красный, розовый, кремовый
+const PAPER = [.80, .56, .34], PAPER_IN = [.95, .84, .74], RIBBON = [.74, .05, .16];
+// ========================
+function initTelegram() {
+  const app = window.Telegram && window.Telegram.WebApp; if (!app) return;
+  app.ready(); app.expand();
+  try { app.setHeaderColor("#050203"); app.setBackgroundColor("#050203"); app.disableVerticalSwipes(); } catch (e) {}
+}
+const $ = id => document.getElementById(id), canvas = $("c"), { sin, cos, PI, sqrt, abs, min, max, pow, exp, floor, ceil } = Math;
+$("title").textContent = TITLE;
+const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+if (!gl) $("hint").textContent = "Этот браузер не умеет показывать 3D";
+let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // букет всегда одинаковый
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = (x, a, b) => max(a, min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+// ---------- геометрия: всё собирается из гнутых поверхностей ----------
+const DATA = [];
+// f(u, v) -> точка; color(u, v) -> цвет; pivot - откуда вырастает; t0, dur - когда
+function surf(f, nu, nv, color, pivot, t0, dur, gloss = 0, grow = 0) {
+  const P = [], e = .004;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const u = i / nu, v = j / nv, p = f(u, v), du = u < .5 ? 1 : -1, dv = v < .5 ? 1 : -1, a = f(u + e * du, v), b = f(u, v + e * dv);
+    const x = a.map((q, k) => (q - p[k]) * du), y = b.map((q, k) => (q - p[k]) * dv);
+    let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const l = Math.hypot(...n) || 1; n = n.map(q => q / l);
+    P.push([...p, ...n, ...color(u, v), ...pivot, t0 + grow * u, dur, gloss]);
+  }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; for (const k of [a, b, a + 1, a + 1, b, b + 1]) DATA.push(...P[k]); }
+}
+// поставить фигуру: наклон от оси Y в сторону dir
+function placer(at, lean, dir, spin) {
+  const cs = cos(spin), ss = sin(spin), cl = cos(lean), sl = sin(lean), cd = cos(dir), sd = sin(dir);
+  return ([x, y, z]) => { const a = x * cs - z * ss, c = x * ss + z * cs, b = a * cl + y * sl, h = y * cl - a * sl; return [at[0] + b * cd - c * sd, at[1] + h, at[2] + b * sd + c * cd]; };
+}
+const TIE = -.52;
+const cubic = (a, b, c, d, t) => a.map((_, i) => { const s = 1 - t; return s * s * s * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * c[i] + t * t * t * d[i]; });
+function tube(path, r, nu, nv, color, pivot, t0, dur) {
+  surf((u, v) => { const p = path(u), a = v * 2 * PI; return [p[0] + cos(a) * r(u), p[1], p[2] + sin(a) * r(u)]; }, nu, nv, color, pivot, t0, dur, 0, 0);
+}
+
+function tulip(at, lean, dir, k, hue, t0) {
+  const put = placer(at, lean, dir, k * 1.7), size = .80 + .14 * R(), open = .1 + .2 * R(), dx0 = cos(dir) * sin(lean), dz0 = sin(dir) * sin(lean), base = TULIPS[hue];
+  for (let n = 0; n < 6; n++) {
+    const inner = n % 2, a0 = n * PI / 3, rad = (inner ? .112 : .128) * size, hgt = (inner ? .33 : .315) * size;
+    surf((u, v) => {
+      const w = 2 * v - 1, half = .74 * pow(sin(PI * clamp(.16 + .80 * u, 0, 1)), .7), a = a0 + w * half;
+      const belly = sin(PI * (.14 + .60 * u)), r = rad * (belly * 1.12 - .33) * (1 + open * u * u) + .012 * w * w * u * (inner ? 1 : 1.6);
+      return put([cos(a) * r, u * hgt * (1 - .10 * w * w * u), sin(a) * r]);
+    }, 9, 8, (u, v) => {
+      const w = abs(2 * v - 1), vein = .93 + .07 * cos((2 * v - 1) * 17), ao = mix(.38, 1, smooth(0, .55, u)) * (inner ? .8 : 1);
+      let c = mix3(base, [1, .93, .80], smooth(.55, 1, w) * .38 * u); c = mix3([.86, .84, .42], c, smooth(.02, .22, u));
+      const y = at[1] + u * hgt * cos(lean), q0 = Math.hypot(at[0] + dx0 * u * hgt, at[2] + dz0 * u * hgt), deep = mix(.34, 1, smooth(.30, .66, Math.hypot(q0, y + .02)));   // внутри букета темнее
+      const line = 1 - .45 * smooth(.80, 1, w) * smooth(.1, .5, u);
+      return c.map(q => q * vein * ao * deep * line);
+    }, at, t0, .75, .25);
+  }
+  // стебель уходит к завязке
+  const low = [at[0] * .12, TIE - .1, at[2] * .12], dx = cos(dir) * sin(lean), dz = sin(dir) * sin(lean);
+  tube(u => cubic(low, [at[0] * .3, TIE + .35, at[2] * .3], [at[0] - dx * .25, at[1] - .3, at[2] - dz * .25], at, u), () => .014, 10, 6, u => [.13, .30 + .16 * u, .09].map(q => q * mix(.5, 1, u)), low, 1.5 + R() * .4, 1.5);
+}
+
+// бумага: край сзади высокий, спереди глубокий вырез
+const front = PI / 2;
+function paper(scale, turn, tall, t0, tint) {
+  const edge = a => { const d = abs(Math.atan2(sin(a - front - turn), cos(a - front - turn))) / PI; return mix(-.02, .66, smooth(.02, .62, d)) + .075 * exp(-pow((d - .5) / .13, 2)) + tall + .018 * sin(a * 9); };
+  const f = (u, v) => {
+    const a = v * 2 * PI, y = mix(TIE, edge(a), u), h = (y - TIE) / 1.2;
+    const r = (.085 + .60 * pow(max(h, 0), .80)) * scale * (1 + .05 * sin(a * 5 + turn * 3) * u + .025 * sin(a * 13) * u * (1 - u) * 2) + .05 * smooth(.8, 1, u) * u;
+    return [cos(a) * r, y, sin(a) * r * .9];
+  };
+  surf(f, 22, 110, (u, v) => { const crease = .9 + .1 * sin(v * 2 * PI * 13 + u * 3), lip = smooth(.965, 1, u) * .18; return tint.map(q => q * crease * mix(.62, 1, smooth(0, .5, u)) + lip); }, [0, TIE, 0], t0, 1.5, .05);
+}
+paper(1.0, .28, .0, .45, PAPER); paper(.93, -.34, .075, .7, PAPER_IN);
+surf((u, v) => { const a = v * 2 * PI, r = .085 + .15 * pow(u, .8) * (1 + .13 * sin(a * 8)); return [cos(a) * r, TIE - u * .46 - .018 * sin(a * 5) * u, sin(a) * r]; }, 12, 90,
+  (u, v) => PAPER.map(q => q * (.86 + .14 * sin(v * 2 * PI * 8 + 1)) * mix(.66, 1.02, u)), [0, TIE, 0], .55, 1.1, .05);
+
+// тюльпаны куполом
+const heads = [[0, .68, .0, 0, 0]];
+for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + .52, f = sin(a); heads.push([cos(a) * .25, .565 - .06 * max(0, f), f * .22, .22, a]); }
+for (let i = 0; i < 11; i++) { const a = i / 11 * 2 * PI + .14, f = sin(a); heads.push([cos(a) * .445, .37 - .13 * max(0, f) + .05 * max(0, -f), f * .37, .42, a]); }
+for (const [x, y, z] of [[-.30, .10, .29], [-.10, .03, .35], [.11, .04, .35], [.31, .11, .29], [0, .27, .33]]) heads.push([x, y, z, .55, Math.atan2(z, x)]);
+const hues = [0, 1, 0, 2, 0, 1, 2, 0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 1, 0, 1, 2, 2, 1, 0];
+heads.map((h, i) => [h, i]).sort((p, q) => q[0][1] - p[0][1]).forEach(([h, i], order) => tulip([h[0], h[1], h[2]], h[3], h[4], i, hues[i], 2.9 + order * .105));
+
+// листья
+for (let i = 0; i < 13; i++) {
+  const a = i * 2.4, out = .36 + .16 * R(), top = .40 + .26 * R(), low = [cos(a) * .03, TIE, sin(a) * .03], end = [cos(a) * (out + .10), top, sin(a) * out], turn = a + PI / 2;
+  surf((u, v) => { const p = cubic(low, [cos(a) * .05, -.1, sin(a) * .05], [cos(a) * out * .7, top * .7, sin(a) * out * .7], end, u), w = (v - .5) * .095 * pow(sin(PI * (.06 + .93 * u)), .8), c = abs(v - .5) * .05; return [p[0] + cos(turn) * w - cos(a) * c, p[1], p[2] + sin(turn) * w - sin(a) * c]; },
+    12, 4, (u, v) => [.10, .33, .12].map(q => q * (1.5 - 1.1 * abs(v - .5)) * mix(.35, 1.1, u)), low, 1.7 + R() * .5, 1.5, .15);
+}
+// гипсофила: мелкие белые шарики
+for (let i = 0; i < 95; i++) {
+  const a = R() * 2 * PI, q = sqrt(R()) * .60, y = .83 - q * q * 1.25 + (R() - .5) * .12, c = [cos(a) * q, y, sin(a) * q * .9], r = .012 + .012 * R();
+  surf((u, v) => [c[0] + sin(PI * u) * cos(v * 2 * PI) * r, c[1] + cos(PI * u) * r, c[2] + sin(PI * u) * sin(v * 2 * PI) * r], 4, 6, () => R() < .25 ? [1, .86, .55] : [1, .97, .93], c, 4.6 + R() * 1.1, .4);
+}
+// лента и бант
+surf((u, v) => { const a = v * 2 * PI, r = .104 + .008 * sin(u * PI); return [cos(a) * r, TIE + .045 - u * .09, sin(a) * r]; }, 4, 40, u => RIBBON.map(q => q * (.75 + .5 * sin(u * PI))), [0, TIE, .1], 5.4, .6, .8);
+const Z = .125;
+for (const s of [-1, 1]) {
+  surf((u, v) => { const t = u * 2 * PI, l = (1 - cos(t)) / 2, w = (v - .5) * (.045 + .05 * l); return [s * .29 * l, TIE + .075 * l + sin(t) * .082 * (1 - .15 * l) + w, Z + .03 + sin(t) * .035 + .03 * l + .012 * cos(v * 9) * l]; },
+    30, 7, (u, v) => RIBBON.map(q => q * (.72 + .4 * sin(v * PI)) * mix(.55, 1, smooth(0, .25, min(u, 1 - u)))), [0, TIE, Z], 5.7, .8, .9);
+  surf((u, v) => { const w = (v - .5) * (.055 + .05 * u), cut = (1 - 2 * abs(v - .5)) * .05 * smooth(.9, 1, u); return [s * (.02 + .17 * u + .03 * sin(u * 5)) + w * .95, TIE - .46 * u + w * s * .25 + cut, Z + .035 + .10 * u + .014 * sin(u * 9)]; },
+    18, 6, (u, v) => RIBBON.map(q => q * (.74 + .36 * sin(v * PI))), [0, TIE, Z], 5.9, .9, .9);
+}
+surf((u, v) => [sin(PI * u) * cos(v * 2 * PI) * .04, TIE + cos(PI * u) * .042, Z + .04 + sin(PI * u) * sin(v * 2 * PI) * .03], 8, 12, () => RIBBON.map(q => q * 1.1), [0, TIE, Z], 6.2, .4, .9);
+
+// ---------- шейдеры ----------
+const CAM = `uniform vec2 uTurn; uniform vec3 uView;
+vec4 cam(vec3 p) { float c = cos(uTurn.x), s = sin(uTurn.x); p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+  c = cos(uTurn.y); s = sin(uTurn.y); p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+  float w = 1. - p.z / 4.6; return vec4(p.x * uView.x, (p.y * uView.y + uView.z * w), -p.z * .3 * w, w); }
+vec3 spin(vec3 n) { float c = cos(uTurn.x), s = sin(uTurn.x); n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
+  c = cos(uTurn.y); s = sin(uTurn.y); return vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }`;
+const V1 = `precision highp float; attribute vec3 aP, aN, aC, aO, aT; uniform float uT; varying vec3 vN, vC; varying float vG, vY; ${CAM}
+void main() { float k = clamp((uT - aT.x) / aT.y, 0., 1.), q = k - 1., s = k <= 0. ? 0. : 1. + 2.2 * q * q * q + 1.2 * q * q;   // с лёгким перелётом
+  vec3 p = aO + (aP - aO) * s; float h = max(0., p.y + .5); p.x += sin(uT * 1.1 + p.y * 2.) * .008 * h; p.z += cos(uT * .9 + p.x * 3.) * .008 * h;
+  vN = spin(aN); vC = aC; vG = aT.z; vY = p.y; gl_Position = cam(p); }`;
+const F1 = `precision mediump float; varying vec3 vN, vC; varying float vG, vY;
+void main() { vec3 n = normalize(vN); if (n.z < 0.) n = -n;
+  float key = max(0., dot(n, vec3(-.40, .46, .79))), fill = max(0., dot(n, vec3(.75, .05, .5))), rim = pow(1. - n.z, 3.);
+  float sp = pow(max(0., dot(n, normalize(vec3(-.3, .45, 1.)))), 22.) * vG;
+  vec3 c = vC * (vec3(.17, .13, .14) + vec3(1.16, 1.06, .95) * key + vec3(.26, .18, .22) * fill) * mix(smoothstep(-.05, .62, n.z) * .8 + .2, 1., min(1., vG * 1.3)) + vC * rim * .10 + vec3(1., .85, .75) * sp * .38;
+  gl_FragColor = vec4(pow(c, vec3(.86)), 1.); }`;
+// лепестки-частицы
+const V2 = `precision highp float; attribute vec4 aR; attribute vec4 aB; uniform float uT, uCell; varying vec3 vC; ${CAM}
+void main() { vec3 p; float a = aR.x * 6.283, on = 1.;
+  if (aB.w < 0.) { float t = uT - .1 - aR.w * 2.2, k = clamp(t / 4.5, 0., 1.);                   // вихрь при сборке, потом медленный снег из лепестков
+      float fall = fract(aR.y + uT * (.035 + .03 * aR.z)); vec3 drift = vec3(cos(a) * (.5 + .75 * aR.w), 1.25 - 2.6 * fall, sin(a) * (.5 + .5 * aR.z)); drift.x += sin(uT * .8 + a * 3.) * .07;
+      float r = (.12 + .75 * k) * (.55 + .6 * aR.z); vec3 whirl = vec3(cos(a + t * 2.3) * r, -1. + 1.9 * k * (.35 + .8 * aR.y), sin(a + t * 2.3) * r);
+      p = mix(whirl, drift, smoothstep(.75, 1., k)); on = step(0., t) * (k < 1. || aR.w < .38 ? 1. : 0.); }
+  else { float t = uT - aB.w; vec3 d = vec3(cos(a) * sqrt(1. - aR.y * aR.y * .6), aR.y * 1.5 - .25, sin(a) * .7); p = aB.xyz + d * (.3 + aR.z) * (1. - exp(-2. * t)) * .75 - vec3(0., .16 * t * t, 0.); p.x += sin(t * 3. + a) * .05 * t; on = step(0., t) * step(t, 3.2); }
+  float fl = .55 + .45 * sin(uT * (2. + 4. * aR.z) + a * 5.); vC = mix(vec3(.75, .20, .24), vec3(1., .62, .55), aR.w) * fl * 1.05;
+  gl_Position = on > .5 ? cam(p) : vec4(2., 2., 2., 1.); gl_PointSize = uCell * (aR.z > .72 ? 2. : 1.); }`;
+const F2 = `precision mediump float; varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); }`;
+// вторая проходка: картинка превращается в буквы
+const V3 = `attribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0., 1.); }`;
+const F3 = `precision highp float; uniform sampler2D uImg, uAbc; uniform vec2 uRes, uGrid, uCellPx; uniform float uLen, uT;
+void main() { vec2 px = vec2(gl_FragCoord.x, gl_FragCoord.y), cell = floor(px / uCellPx), q = fract(px / uCellPx);
+  vec2 tx = 1. / uGrid, c0 = (cell + .5) * tx; vec3 c = vec3(0.);
+  for (int i = 0; i < 4; i++) c += texture2D(uImg, c0 + (vec2(i == 1 || i == 3 ? .25 : -.25, i > 1 ? .25 : -.25)) * tx).rgb; c *= .25;
+  float row = floor(uRes.y / uCellPx.y) - cell.y, n = mod(cell.x + row * 3., uLen), g = texture2D(uAbc, vec2((n + q.x) / uLen, 1. - q.y)).r;
+  vec2 p = (px - uRes * vec2(.5, .56)) / uRes.x; float ray = .5 + .5 * sin(atan(p.x - .55, p.y - 1.6) * 46. + uT * .15);
+  vec3 bg = vec3(.085, .036, .030) * exp(-dot(p, p) * 3.2) * (.75 + .45 * ray);
+  vec3 halo = vec3(0.); for (int i = 0; i < 8; i++) { float a = float(i) * .785; halo += texture2D(uImg, c0 + vec2(cos(a), sin(a)) * tx * 3.2).rgb; }
+  float lum = max(c.r, max(c.g, c.b));
+  gl_FragColor = vec4(bg * (1. - min(1., lum * 4.)) + halo * .018 + c * (.56 + 1.08 * g), 1.); }`;
+function prog(v, f, names) {
+  const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+  names.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); const m = {}; p.u = n => m[n] || (m[n] = gl.getUniformLocation(p, n)); return p;
+}
+const buf = (d, u) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, u || gl.STATIC_DRAW); return b; };
+const bind = (b, sizes, stride) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i); let o = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o * 4); o += n; }); };
+const p1 = prog(V1, F1, ["aP", "aN", "aC", "aO", "aT"]), p2 = prog(V2, F2, ["aR", "aB"]), p3 = prog(V3, F3, ["aQ"]);
+const mesh = buf(new Float32Array(DATA)), VERTS = DATA.length / 15; DATA.length = 0;
+const quad = buf(new Float32Array([-1, -1, 3, -1, -1, 3]));
+const FREE = 620, BURST = 90, POOL = 8, bits = new Float32Array((FREE + BURST * POOL) * 8);
+for (let i = 0; i < FREE + BURST * POOL; i++) bits.set([R(), R(), R(), R(), 0, 0, 0, i < FREE ? -1 : -99 + 200], i * 8);
+for (let i = FREE; i < FREE + BURST * POOL; i++) bits[i * 8 + 7] = 1e9;
+const bitBuf = buf(bits, gl.DYNAMIC_DRAW);
+
+const img = gl.createTexture(), depth = gl.createRenderbuffer(), fb = gl.createFramebuffer(), abc = gl.createTexture();
+const texSet = () => { for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+let W, H, dpr, gw, gh, cpx, cpy, viewK, viewY;
+function resize() {
+  dpr = min(3, devicePixelRatio || 1); W = innerWidth; H = innerHeight; canvas.width = W * dpr; canvas.height = H * dpr;
+  cpx = max(3, Math.round(3.1 * dpr)); cpy = max(4, Math.round(4.2 * dpr)); gw = ceil(canvas.width / cpx); gh = ceil(canvas.height / cpy);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, img); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gw * 2, gh * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); texSet();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, gw * 2, gh * 2);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, img, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = cpx * WORD.length; c.height = cpy; x.fillStyle = "#000"; x.fillRect(0, 0, c.width, cpy); x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.font = `bold ${cpy * 1.12}px ui-monospace, Menlo, Consolas, monospace`; [...WORD].forEach((ch, i) => x.fillText(ch, (i + .5) * cpx, cpy * (ch === "*" ? .68 : .48)));
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, abc); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); texSet();
+  viewK = min(W * .565, (H - 180) * .50, 430); viewY = (165 / 2 - 62) / (H / 2) * -1 + .075;
+}
+addEventListener("resize", resize); resize();
+
+// ---------- палец ----------
+let yaw = 0, speed = 0, down = null, slot = 0, time = 0, idle = 0;
+function puff(x, y) {
+  const o = [(x - W / 2) / viewK, ((H / 2 - y) / (H / 2) - viewY) * (H / 2) / viewK, .5], c = cos(-yawNow()), s = sin(-yawNow()), p = [o[0] * c + o[2] * s, o[1], o[2] * c - o[0] * s];
+  for (let i = 0; i < BURST; i++) bits.set([...p, time], (FREE + slot * BURST + i) * 8 + 4);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bitBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bits); slot = (slot + 1) % POOL;
+  try { Telegram.WebApp.HapticFeedback.impactOccurred("light"); } catch (e) {}
+}
+canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, last: e.clientX }; });
+addEventListener("pointermove", e => { if (!down) return; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true; if (down.moved) { speed = (e.clientX - down.last) * .009; yaw += speed; idle = 0; } down.last = e.clientX; });
+addEventListener("pointerup", e => { if (down && !down.moved) puff(e.clientX, e.clientY); if (down) $("hint").style.opacity = 0; down = null; });
+addEventListener("pointercancel", () => { down = null; });
+const yawNow = () => yaw + sin(time * .45) * .34;
+
+let prev = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); const dt = min(.05, (now - prev) / 1000); prev = now; time += dt; idle += dt;
+  if (!down) { yaw += speed; speed *= .95; if (idle > 4) yaw -= (yaw - Math.round(yaw / (2 * PI)) * 2 * PI) * dt * .7; }        // сам возвращается лицом
+  const turn = [yawNow() + 2.6 * pow(1 - clamp(time / 6.5, 0, 1), 2), .20], view = [viewK / (W / 2), viewK / (H / 2), viewY];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, gw * 2, gh * 2); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  for (const p of [p1, p2]) { gl.useProgram(p); gl.uniform2fv(p.u("uTurn"), turn); gl.uniform3fv(p.u("uView"), view); gl.uniform1f(p.u("uT"), time); }
+  gl.useProgram(p1); bind(mesh, [3, 3, 3, 3, 3], 15); gl.drawArrays(gl.TRIANGLES, 0, VERTS);
+  gl.useProgram(p2); gl.uniform1f(p2.u("uCell"), 2); bind(bitBuf, [4, 4], 8); gl.drawArrays(gl.POINTS, 0, FREE + BURST * POOL);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(p3); gl.uniform1i(p3.u("uImg"), 0); gl.uniform1i(p3.u("uAbc"), 1); gl.uniform2f(p3.u("uRes"), canvas.width, canvas.height); gl.uniform2f(p3.u("uGrid"), gw, gh); gl.uniform2f(p3.u("uCellPx"), cpx, cpy); gl.uniform1f(p3.u("uLen"), WORD.length); gl.uniform1f(p3.u("uT"), time);
+  bind(quad, [2], 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+if (gl) requestAnimationFrame(frame);
+</script>
+</body>
+</html>
