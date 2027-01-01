@@ -60,6 +60,8 @@ function placer(at, lean, dir, spin) {
   return ([x, y, z]) => { const a = x * cs - z * ss, c = x * ss + z * cs, b = a * cl + y * sl, h = y * cl - a * sl; return [at[0] + b * cd - c * sd, at[1] + h, at[2] + b * sd + c * cd]; };
 }
 const TIE = -.52;
+// падение сверху: вместо точки роста передаём, откуда летит фигура; отрицательная длительность = падает
+const above = (x, z) => [x * 1.1, 2.75, z * .7], DROP = -.95;
 const cubic = (a, b, c, d, t) => a.map((_, i) => { const s = 1 - t; return s * s * s * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * c[i] + t * t * t * d[i]; });
 function tube(path, r, nu, nv, color, pivot, t0, dur) {
   surf((u, v) => { const p = path(u), a = v * 2 * PI; return [p[0] + cos(a) * r(u), p[1], p[2] + sin(a) * r(u)]; }, nu, nv, color, pivot, t0, dur, 0, 0);
@@ -79,11 +81,11 @@ function tulip(at, lean, dir, k, hue, t0) {
       const y = at[1] + u * hgt * cos(lean), q0 = Math.hypot(at[0] + dx0 * u * hgt, at[2] + dz0 * u * hgt), deep = mix(.34, 1, smooth(.30, .66, Math.hypot(q0, y + .02)));   // внутри букета темнее
       const line = 1 - .45 * smooth(.80, 1, w) * smooth(.1, .5, u);
       return c.map(q => q * vein * ao * deep * line);
-    }, at, t0, .75, .25);
+    }, above(at[0], at[2]), t0, DROP, .25);
   }
   // стебель уходит к завязке
   const low = [at[0] * .12, TIE - .1, at[2] * .12], dx = cos(dir) * sin(lean), dz = sin(dir) * sin(lean);
-  tube(u => cubic(low, [at[0] * .3, TIE + .35, at[2] * .3], [at[0] - dx * .25, at[1] - .3, at[2] - dz * .25], at, u), () => .014, 10, 6, u => [.13, .30 + .16 * u, .09].map(q => q * mix(.5, 1, u)), low, 1.5 + R() * .4, 1.5);
+  tube(u => cubic(low, [at[0] * .3, TIE + .35, at[2] * .3], [at[0] - dx * .25, at[1] - .3, at[2] - dz * .25], at, u), () => .014, 10, 6, u => [.13, .30 + .16 * u, .09].map(q => q * mix(.5, 1, u)), above(at[0], at[2]), t0, DROP);
 }
 
 // бумага: край сзади высокий, спереди глубокий вырез
@@ -107,29 +109,29 @@ for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + .52, f = sin(a); heads.
 for (let i = 0; i < 11; i++) { const a = i / 11 * 2 * PI + .14, f = sin(a); heads.push([cos(a) * .445, .37 - .13 * max(0, f) + .05 * max(0, -f), f * .37, .42, a]); }
 for (const [x, y, z] of [[-.30, .10, .29], [-.10, .03, .35], [.11, .04, .35], [.31, .11, .29], [0, .27, .33]]) heads.push([x, y, z, .55, Math.atan2(z, x)]);
 const hues = [0, 1, 0, 2, 0, 1, 2, 0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 1, 0, 1, 2, 2, 1, 0];
-heads.map((h, i) => [h, i]).sort((p, q) => q[0][1] - p[0][1]).forEach(([h, i], order) => tulip([h[0], h[1], h[2]], h[3], h[4], i, hues[i], 2.9 + order * .105));
+heads.map((h, i) => [h, i]).sort((p, q) => p[1] === 0 ? 1 : q[1] === 0 ? -1 : p[0][2] - q[0][2]).forEach(([h, i], order) => tulip([h[0], h[1], h[2]], h[3], h[4], i, hues[i], 3.2 + order * .18));
 
 // листья
 for (let i = 0; i < 13; i++) {
   const a = i * 2.4, out = .36 + .16 * R(), top = .40 + .26 * R(), low = [cos(a) * .03, TIE, sin(a) * .03], end = [cos(a) * (out + .10), top, sin(a) * out], turn = a + PI / 2;
   surf((u, v) => { const p = cubic(low, [cos(a) * .05, -.1, sin(a) * .05], [cos(a) * out * .7, top * .7, sin(a) * out * .7], end, u), w = (v - .5) * .095 * pow(sin(PI * (.06 + .93 * u)), .8), c = abs(v - .5) * .05; return [p[0] + cos(turn) * w - cos(a) * c, p[1], p[2] + sin(turn) * w - sin(a) * c]; },
-    12, 4, (u, v) => [.10, .33, .12].map(q => q * (1.5 - 1.1 * abs(v - .5)) * mix(.35, 1.1, u)), low, 1.7 + R() * .5, 1.5, .15);
+    12, 4, (u, v) => [.10, .33, .12].map(q => q * (1.5 - 1.1 * abs(v - .5)) * mix(.35, 1.1, u)), above(end[0] * .5, end[2] * .5), 1.5 + i * .075, DROP, .15);
 }
 // гипсофила: мелкие белые шарики
 for (let i = 0; i < 95; i++) {
   const a = R() * 2 * PI, q = sqrt(R()) * .60, y = .83 - q * q * 1.25 + (R() - .5) * .12, c = [cos(a) * q, y, sin(a) * q * .9], r = .012 + .012 * R();
-  surf((u, v) => [c[0] + sin(PI * u) * cos(v * 2 * PI) * r, c[1] + cos(PI * u) * r, c[2] + sin(PI * u) * sin(v * 2 * PI) * r], 4, 6, () => R() < .25 ? [1, .86, .55] : [1, .97, .93], c, 4.6 + R() * 1.1, .4);
+  surf((u, v) => [c[0] + sin(PI * u) * cos(v * 2 * PI) * r, c[1] + cos(PI * u) * r, c[2] + sin(PI * u) * sin(v * 2 * PI) * r], 4, 6, () => R() < .25 ? [1, .86, .55] : [1, .97, .93], above(c[0], c[2]), 2.5 + R() * .9, DROP);
 }
 // лента и бант
-surf((u, v) => { const a = v * 2 * PI, r = .104 + .008 * sin(u * PI); return [cos(a) * r, TIE + .045 - u * .09, sin(a) * r]; }, 4, 40, u => RIBBON.map(q => q * (.75 + .5 * sin(u * PI))), [0, TIE, .1], 5.4, .6, .8);
+surf((u, v) => { const a = v * 2 * PI, r = .104 + .008 * sin(u * PI); return [cos(a) * r, TIE + .045 - u * .09, sin(a) * r]; }, 4, 40, u => RIBBON.map(q => q * (.75 + .5 * sin(u * PI))), [0, TIE, .1], 8.1, .6, .8);
 const Z = .125;
 for (const s of [-1, 1]) {
   surf((u, v) => { const t = u * 2 * PI, l = (1 - cos(t)) / 2, w = (v - .5) * (.045 + .05 * l); return [s * .29 * l, TIE + .075 * l + sin(t) * .082 * (1 - .15 * l) + w, Z + .03 + sin(t) * .035 + .03 * l + .012 * cos(v * 9) * l]; },
-    30, 7, (u, v) => RIBBON.map(q => q * (.72 + .4 * sin(v * PI)) * mix(.55, 1, smooth(0, .25, min(u, 1 - u)))), [0, TIE, Z], 5.7, .8, .9);
+    30, 7, (u, v) => RIBBON.map(q => q * (.72 + .4 * sin(v * PI)) * mix(.55, 1, smooth(0, .25, min(u, 1 - u)))), [0, TIE, Z], 8.4, .8, .9);
   surf((u, v) => { const w = (v - .5) * (.055 + .05 * u), cut = (1 - 2 * abs(v - .5)) * .05 * smooth(.9, 1, u); return [s * (.02 + .17 * u + .03 * sin(u * 5)) + w * .95, TIE - .46 * u + w * s * .25 + cut, Z + .035 + .10 * u + .014 * sin(u * 9)]; },
-    18, 6, (u, v) => RIBBON.map(q => q * (.74 + .36 * sin(v * PI))), [0, TIE, Z], 5.9, .9, .9);
+    18, 6, (u, v) => RIBBON.map(q => q * (.74 + .36 * sin(v * PI))), [0, TIE, Z], 8.6, .9, .9);
 }
-surf((u, v) => [sin(PI * u) * cos(v * 2 * PI) * .04, TIE + cos(PI * u) * .042, Z + .04 + sin(PI * u) * sin(v * 2 * PI) * .03], 8, 12, () => RIBBON.map(q => q * 1.1), [0, TIE, Z], 6.2, .4, .9);
+surf((u, v) => [sin(PI * u) * cos(v * 2 * PI) * .04, TIE + cos(PI * u) * .042, Z + .04 + sin(PI * u) * sin(v * 2 * PI) * .03], 8, 12, () => RIBBON.map(q => q * 1.1), [0, TIE, Z], 8.9, .4, .9);
 
 // ---------- шейдеры ----------
 const CAM = `uniform vec2 uTurn; uniform vec3 uView;
@@ -140,8 +142,11 @@ vec3 spin(vec3 n) { float c = cos(uTurn.x), s = sin(uTurn.x); n = vec3(n.x * c +
   c = cos(uTurn.y); s = sin(uTurn.y); return vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }`;
 const V1 = `precision highp float; attribute vec3 aP, aN, aC, aO, aT; uniform float uT; varying vec3 vN, vC; varying float vG, vY; ${CAM}
 void main() { float k = clamp((uT - aT.x) / aT.y, 0., 1.), q = k - 1., s = k <= 0. ? 0. : 1. + 2.2 * q * q * q + 1.2 * q * q;   // с лёгким перелётом
-  vec3 p = aO + (aP - aO) * s; float h = max(0., p.y + .5); p.x += sin(uT * 1.1 + p.y * 2.) * .008 * h; p.z += cos(uT * .9 + p.x * 3.) * .008 * h;
-  vN = spin(aN); vC = aC; vG = aT.z; vY = p.y; gl_Position = cam(p); }`;
+  vec3 p = aO + (aP - aO) * s; bool gone = false;
+  if (aT.y < 0.) { k = (uT - aT.x) / -aT.y; gone = k <= 0.; k = clamp(k, 0., 1.);                                                 // летит с ускорением, чуть проседает и встаёт на место
+    float d = k < .68 ? 1. - (k / .68) * (k / .68) : -.030 * sin((k - .68) / .32 * 3.14159); p = aP + aO * d; p.x += sin(k * 7. + aT.x * 9.) * .05 * max(0., d); }
+  float h = max(0., p.y + .5); p.x += sin(uT * 1.1 + p.y * 2.) * .008 * h; p.z += cos(uT * .9 + p.x * 3.) * .008 * h;
+  vN = spin(aN); vC = aC; vG = aT.z; vY = p.y; gl_Position = gone ? vec4(2., 2., 2., 1.) : cam(p); }`;
 const F1 = `precision mediump float; varying vec3 vN, vC; varying float vG, vY;
 void main() { vec3 n = normalize(vN); if (n.z < 0.) n = -n;
   float key = max(0., dot(n, vec3(-.40, .46, .79))), fill = max(0., dot(n, vec3(.75, .05, .5))), rim = pow(1. - n.z, 3.);
@@ -219,7 +224,7 @@ let prev = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = min(.05, (now - prev) / 1000); prev = now; time += dt; idle += dt;
   if (!down) { yaw += speed; speed *= .95; if (idle > 4) yaw -= (yaw - Math.round(yaw / (2 * PI)) * 2 * PI) * dt * .7; }        // сам возвращается лицом
-  const turn = [yawNow() + 2.6 * pow(1 - clamp(time / 6.5, 0, 1), 2), .20], view = [viewK / (W / 2), viewK / (H / 2), viewY];
+  const turn = [yawNow() + 1.5 * pow(1 - clamp(time / 3.2, 0, 1), 2), .20], view = [viewK / (W / 2), viewK / (H / 2), viewY];
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, gw * 2, gh * 2); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
   for (const p of [p1, p2]) { gl.useProgram(p); gl.uniform2fv(p.u("uTurn"), turn); gl.uniform3fv(p.u("uView"), view); gl.uniform1f(p.u("uT"), time); }
   gl.useProgram(p1); bind(mesh, [3, 3, 3, 3, 3], 15); gl.drawArrays(gl.TRIANGLES, 0, VERTS);
