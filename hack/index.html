@@ -92,7 +92,7 @@
   #skip { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 12px); color: var(--go); background: #000c; padding: 4px 10px; font-size: 13px; }
 
   #boot { position: absolute; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 20px calc(var(--r) + 40px) 20px calc(var(--l) + 40px); }
-  #boot h1 { font-size: 40px; line-height: 1; color: var(--go); letter-spacing: -1px; } #boot p { max-width: 520px; color: var(--dim); font-size: 15px; } #boot button { font-size: 17px; padding: 13px 30px; }
+  #boot h1 { font-size: 40px; line-height: 1; color: var(--go); letter-spacing: -1px; } #boot p { max-width: 520px; color: var(--dim); font-size: 15px; } #boot button { font-size: 17px; padding: 13px 24px; margin: 0 4px 6px 0; } #boot a { color: var(--go); }
 </style>
 </head>
 <body>
@@ -112,12 +112,12 @@
   <div id="alarm" hidden><b id="alarmWho"></b><span id="alarmText"></span><button class="main" id="defend">Защищаться</button></div>
   <div id="arena" hidden><canvas></canvas><h2></h2><b></b><b></b><small>нажми, чтобы пропустить</small></div>
   <div id="box" hidden><div role="dialog"></div></div>
-  <div id="boot"><h1>Кроко-взлом</h1><p>Печатай код, вскрывай серверы, взламывай других игроков и расти крокодила. Телефон можно держать как угодно: игра всегда горизонтальная.</p><nav><button class="main" id="power">Включить компьютер</button> <button id="langBtn"></button></nav></div>
+  <div id="boot"><h1>Кроко-взлом</h1><p>Печатай код, вскрывай серверы, взламывай других игроков и расти крокодила. Телефон можно держать как угодно: игра всегда горизонтальная.</p><nav><button class="main" id="power">Включить компьютер</button> <button id="codeBtn">У меня есть код</button> <button id="langBtn"></button></nav><p id="tabNote" hidden><a id="tabLink" target="_blank" rel="noopener">Открыть в отдельной вкладке</a>: там прогресс сохраняется сам.</p></div>
 </div>
 <script type="module">
-import * as R from "./rules.js?v=4";                    // цены, награды, крокодил и команды консоли лежат там
-import { stage, fight, FIGHT } from "./croc.js?v=4";
-import { EN, SERVER_EN } from "./lang.js?v=4";        // английские тексты
+import * as R from "./rules.js?v=5";                    // цены, награды, крокодил и команды консоли лежат там
+import { stage, fight, FIGHT } from "./croc.js?v=5";
+import { EN, SERVER_EN } from "./lang.js?v=5";        // английские тексты
 const { TARGETS, ROUTERS, MODS, MINERS, CROCS } = R;
 
 // =================== МОЖНО МЕНЯТЬ ===================
@@ -138,7 +138,7 @@ const T = s => english && Object.hasOwn(EN, s) ? EN[s] : s, fromRu = s => englis
 for (const a of [...TARGETS]) a[0] = T(a[0]); ROUTERS.forEach((r, i) => ROUTERS[i] = T(r)); for (const m of MINERS) m[1] = T(m[1]); for (const k in MODS) { MODS[k][1] = T(MODS[k][1]); MODS[k][2] = T(MODS[k][2]); } for (const k in R.COMMANDS) R.COMMANDS[k][3] = T(R.COMMANDS[k][3]);
 const targetOf = i => { const [n, ic] = R.targetOf(i); return [fromRu(n), ic]; };
 document.documentElement.lang = english ? "en" : "ru"; document.title = T("Кроко-взлом");
-for (const e of document.querySelectorAll("#boot h1, #boot p, #power, #quit, #skip, #defend, #con .cap span, #arena small")) e.textContent = T(e.textContent);
+for (const e of document.querySelectorAll("#boot h1, #boot h1 + p, #tabLink, #codeBtn, #power, #quit, #skip, #defend, #con .cap span, #arena small")) e.textContent = T(e.textContent);
 
 const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Up = s => s[0].toUpperCase() + s.slice(1), hex = n => Array.from({ length: n }, () => "0123456789ABCDEF"[rnd(16)]).join("");
@@ -212,21 +212,49 @@ function act(a) {
 }
 function fromServer(state, time) { off = time - Date.now(); S = state; for (const q of P.queue) R.act(S, { ...q.a }, now()); save(); }
 
+// ---------- код для входа ----------
+// Внутри чужого сайта (itch.io) браузер может стирать сохранения. Поэтому у аккаунта есть код из 12 букв: по нему сервер возвращает прогресс.
+const FRAME = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+const keyOf = async code => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("croco:" + code)))].map(x => x.toString(16).padStart(2, "0")).join("");
+const showCode = () => P.code.match(/.{4}/g).join(" ");
+async function newKey() {                                  // ключ нового аккаунта: сам код хранится только у игрока
+  const r = crypto.getRandomValues(new Uint32Array(12));
+  try { const code = [...r].map(x => "abcdefghijklmnopqrstuvwxyz"[x % 26]).join(""); P.fresh = await keyOf(code); P.freshCode = code; } catch (e) { P.fresh = [...r].slice(0, 4).map(x => x.toString(16).padStart(8, "0")).join(""); P.freshCode = ""; }
+}
+let trying = null;                                         // прежний аккаунт, пока проверяем код
+async function login(text) {
+  const code = text.replace(/[^a-z]/g, ""); if (code.length !== 12) return say(T("в коде должно быть 12 букв"), "no");
+  if (!HOST || !live) return say(T("нет связи с сервером, попробуй чуть позже"), "no"); if (code === P.code) return say(T("ты уже в этом аккаунте"), "ok");
+  let key; try { key = await keyOf(code); } catch (e) { return say(T("этот браузер не умеет входить по коду"), "no"); }
+  say(T("проверяю код..."), "dim"); trying = { key: P.key, code: P.code, S: JSON.parse(JSON.stringify(S)) }; P.key = key; P.code = code; P.queue = []; reconnect();
+}
+function reconnect() { live = false; const w = ws; ws = null; if (w) { w.onclose = w.onmessage = null; w.close(); } connect(); }
+function checkLogin(m) {                                   // true, если код не подошёл: сервер завёл по нему пустой аккаунт
+  if (!trying) return false; const t = trying; trying = null;
+  if (m.S.xp || m.S.total) { P.codeShown = true; say(T("готово, с возвращением, ") + m.S.nick, "ok"); setTimeout(closeCon, 700); return false; }
+  P.key = t.key; P.code = t.code; S = t.S; save(); say(T("такого кода нет, проверь буквы"), "no"); reconnect(); return true;
+}
+function offerCode() {
+  if (!FRAME || !live || !P.code || !P.own || P.codeShown || !S.open || G || !$("boot").hidden || !$("box").hidden || !$("arena").hidden || !$("con").hidden) return; P.codeShown = true; save();
+  box(T("Сохрани свой код"), showCode(), T("На этом сайте браузер может стереть прогресс. Сделай скриншот: в следующий раз нажми «У меня есть код» и набери эти буквы. Никому его не показывай."), [[T("Я сохранил"), () => {}]]);
+}
+
 // ---------- связь с сервером ----------
 const HOST = ["localhost", "127.0.0.1"].includes(location.hostname) ? "ws://" + location.hostname + ":8787" : SERVER && "wss://" + SERVER;
 let ws = null, live = false, me = "", wait = 1500, kicked = false, net = { near: [], top: [], place: 0, online: 0, got: false }, mail = [], welcome = null;
 const send = m => { if (ws && ws.readyState === 1 && (live || m.t === "hello")) ws.send(JSON.stringify(m)); };
-function connect() {
+async function connect() {
+  if (HOST && !P.key && !P.fresh) await newKey();
   if (!HOST || ws || kicked) return;
   try { ws = new WebSocket(HOST + "/game"); } catch (e) { return; }
-  const w = ws; w.onopen = () => { const key = P.key || (P.fresh = P.fresh || [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("")); send({ t: "hello", key, tg: tg && tg.initData || "", save: P.key ? null : S }); };
+  const w = ws; w.onopen = () => { const key = P.key || P.fresh; send({ t: "hello", key, tg: tg && tg.initData || "", save: P.key ? null : S }); };
   w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } got(m); };
   w.onclose = e => { ws = null; live = false; if (e.code === 4001) { kicked = true; box(T("Игра открыта в другом месте"), "", T("Ты вошёл с другого устройства. Здесь игра остановлена."), [[T("Играть здесь"), () => { kicked = false; connect(); }]], true); return; }
     setTimeout(connect, wait); wait = Math.min(30000, wait * 1.7); };
 }
 function got(m) {
   if (m.t === "me") {
-    live = true; wait = 1500; me = m.id; if (!P.key) { P.key = P.fresh; delete P.fresh; P.queue = []; } P.own = m.own; fromServer(m.S, m.now);
+    if (checkLogin(m)) return; live = true; wait = 1500; me = m.id; if (!P.key) { P.key = P.fresh; P.code = P.freshCode; delete P.fresh; delete P.freshCode; P.queue = []; } P.own = m.own; fromServer(m.S, m.now);
     for (const q of P.queue) send({ t: "act", ...q }); send({ t: "list" });
     if (m.gone > 60000 && m.got > 1) { welcome = m.got; greet(); } if (!G) { drawBar(); drawWin(); }
   } else if (m.t === "ack") { P.queue = P.queue.filter(q => q.n > m.n); fromServer(m.S, m.now); }
@@ -415,7 +443,7 @@ function busted() {
   box(T("Тебя вычислили"), "", stats() + T("\nПечатай без ошибок и прокачай VPN. Команда vpnturbo on в консоли замедлит слежку вдвое."), [[T("Ещё раз"), () => hack(g.i)], [T("Рабочий стол"), toDesk]], true);
 }
 function robbed(who) { const r = act({ do: "botlose" }); raidIn = 150 + rnd(150); box(T("Тебя взломали"), "−" + money(r.lost || 0), who + T(" вытащил деньги. Файрвол уменьшит потери."), [[T("Ладно"), toDesk]], true); }
-function toDesk() { G = null; movie = null; $("term").hidden = true; $("desk").hidden = false; drawBar(); setTimeout(() => { greet(); showMail(); }, 50); }
+function toDesk() { G = null; movie = null; $("term").hidden = true; $("desk").hidden = false; drawBar(); setTimeout(() => { greet(); showMail(); offerCode(); }, 50); }
 $("quit").onclick = () => { if (!G || G.over) return; if (G.pvp === "d") { G = null; return toDesk(); } G.raid ? busted() : toDesk(); };
 
 function box(title, sum, text, buttons, bad) {
@@ -469,10 +497,13 @@ function list() {
   const a = [item(P.sound ? "🔊" : "🔇", T("Звук"), P.sound ? T("включён") : T("выключен"), "", () => { P.sound = !P.sound; save(); }), item("💡", T("Подсветка следующей клавиши"), P.hint ? T("включена") : T("выключена"), "", () => { P.hint = !P.hint; save(); }),
     item("🪪", T("Ник: ") + S.nick, T("нажми для случайного или набери в консоли: nick имя"), "", () => act({ do: "nick", n: pick(["neo", "dark", "acid", "pixel", "turbo", "ghost", "cyber", "toxic"]) + "_" + pick(["croco", "gator", "byte", "wolf", "root", "fang"]) + rnd(99) }))];
   a.push(item("🌍", T("Язык: русский"), T("нажми, чтобы переключить на английский"), "", switchLang));
-  if (P.key && P.own) a.push(item("🔑", win.copied ? T("Скопировано") : T("Скопировать ссылку для входа"), T("откроет твой аккаунт на другом устройстве. Никому не давай!"), "", () => { navigator.clipboard.writeText(location.origin + location.pathname + "#k=" + P.key).then(() => { win.copied = true; drawWin(); }).catch(() => {}); }));
+  if (P.code && P.own) a.push(item("🔐", T("Код для входа: ") + (win.code ? showCode() : "•••• •••• ••••"), T("нажми, чтобы увидеть. По нему прогресс вернётся на любом устройстве"), "", () => { win.code = !win.code; drawWin(); }));
+  a.push(item("↩️", T("Войти по коду"), T("если играл раньше или на другом устройстве"), "", askCode));
+  if (P.key && P.own && !P.code) a.push(item("🔑", win.copied ? T("Скопировано") : T("Скопировать ссылку для входа"), T("откроет твой аккаунт на другом устройстве. Никому не давай!"), "", () => { navigator.clipboard.writeText(location.origin + location.pathname + "#k=" + P.key).then(() => { win.copied = true; drawWin(); }).catch(() => {}); }));
   a.push(item("🗑️", T("Начать с нуля"), T("сотрёт деньги, сеть, майнеры и крокодила"), "", () => box(T("Начать с нуля?"), "", T("Всё, что ты заработал, пропадёт."), [[T("Нет, оставить"), () => {}], [T("Да, стереть"), () => { act({ do: "reset" }); drawBar(); drawWin(); }]], true)));
   return a;
 }
+function askCode() { $("boot").hidden = true; openCon(); typed = "login "; say(T("Набери код из 12 букв и нажми ввод."), "dim"); drawAsk(); }
 function switchLang() { P.lang = english ? "ru" : "en"; save(); location.reload(); }
 function askRaid(p) { box(T("Взломать ") + p.nick + "?", "", (p.on ? T("Он в сети и может отбиться.") : T("Его сейчас нет в сети.")) + (p.croc ? T("\nУ него крокодил ") + p.croc + T(" уровня. Если не успеешь, он приползёт к тебе за деньгами.") + (p.odds ? T("\nШанс, что твоего крокодила съедят: ") + Math.round(p.odds * 100) + "%." : "") : T("\nЕсли не успеешь, ничего не потеряешь.")), [[T("Взломать"), () => send({ t: "raid", to: p.id })], [T("Не сейчас"), () => {}]], !!p.odds); }
 function buy(a) { if (act(a) === false) return; beep(500, .13, "triangle", .06, 1000); buzz("medium"); }
@@ -512,13 +543,15 @@ function power(c) {                                          // включить
 function run(x) {
   say("$ " + x, "me"); const w = x.split(" ");
   if (R.COMMANDS[x]) return power(x);
-  if (x === "help") { for (const c in R.COMMANDS) say(c.padEnd(14) + R.COMMANDS[c][3]); return say(T("status  что включено\nsave имя команда then команда  записать свой скрипт\nrun имя  запустить скрипт\nlist  мои скрипты\ndel имя  удалить скрипт\nnick имя  сменить ник\nclear, exit"), "dim"); }
+  if (x === "help") { for (const c in R.COMMANDS) say(c.padEnd(14) + R.COMMANDS[c][3]); return say(T("status  что включено\nsave имя команда then команда  записать свой скрипт\nrun имя  запустить скрипт\nlist  мои скрипты\ndel имя  удалить скрипт\nnick имя  сменить ник\ncode  мой код для входа\nlogin код  войти в свой аккаунт\nclear, exit"), "dim"); }
   if (x === "status") { const t = now(); for (const c in R.COMMANDS) { const f = R.COMMANDS[c][0], a = (S.fx[f] || 0) - t, b = (S.cd[f] || 0) - t; say(c.padEnd(14) + (a > 0 ? T("работает ещё ") + secs(a / 1000) : b > 0 ? T("перезарядка ") + secs(b / 1000) : T("готова")), a > 0 ? "ok" : b > 0 ? "dim" : ""); } return; }
   if (x === "clear") return $("out").replaceChildren(); if (x === "exit") return closeCon();
   if (x === "list") { const n = Object.keys(S.scripts); return say(n.length ? n.map(k => k + ": " + S.scripts[k].join(" then ")).join("\n") : T("скриптов пока нет. Пример: save fast vpnturbo on then wifiboost on")); }
   if (w[0] === "save" && w.length > 2) { const l = w.slice(2).join(" ").split(" then "), bad = l.find(c => !R.COMMANDS[c]); if (bad) return say(T("в скрипте ошибка: ") + bad, "no"); return act({ do: "script", n: w[1], l }) ? say(T("скрипт ") + w[1] + T(" записан. Запуск: run ") + w[1], "ok") : say(T("не записалось: имя до 12 букв, не больше 8 скриптов"), "no"); }
   if (w[0] === "run" && w[1]) return Object.hasOwn(S.scripts, w[1]) ? S.scripts[w[1]].forEach(power) : say(T("нет скрипта ") + w[1], "no");
   if (w[0] === "del" && w[1]) return act({ do: "script", n: w[1], l: [] }) ? say(T("удалён"), "ok") : say(T("не вышло"), "no");
+  if (w[0] === "login" && w[1]) return login(w.slice(1).join(""));
+  if (x === "code") return say(P.code && P.own ? T("твой код: ") + showCode() : T("у этого аккаунта нет кода: он входит по ссылке из настроек или через Telegram"), P.code ? "ok" : "dim");
   if (w[0] === "nick" && w[1]) return act({ do: "nick", n: w.slice(1).join("_") }) ? say(T("теперь ты ") + S.nick, "ok") : say(T("такой ник нельзя"), "no");
   const near = Object.keys(R.COMMANDS).find(c => c.split(" ")[0] === w[0]); say(near ? T("не хватает слова. Правильно: ") + near : x + T(": нет такой команды. Набери help"), "no");
 }
@@ -568,14 +601,16 @@ function frame(now_) {
 const ART = ["        *  OC *HA K*C  CO   C", "   CK CROCO*HACK*CRO O*H CK  ROCO*", "  *CROCO*HACK*CROCO*HAC *CROCO*   K*CR", "CROCO*HACK*CROCO*HACK*CROCO*HACK*CRO   HAC", "CO*HACK*CROCO*HACK*CROCO*HACK*CROCO HACK*       ACK*CR", " ACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*C        K*CROCO*", " *CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HAC", "  CO*HACK  ROCO*HACK*CROCO*HACK*CROCO*HA K*  OC *HAC", "    CK*C OCO*HACK*CROCO*HACK*CROCO*HACK* RO  *HACK*CROCO*HACK       HACK*C", "        O*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO", "       HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HAC", "       K*CROCO*H CK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*", "       ROCO*HACK   OCO  ACK*CROCO*HACK*CROCO*HACK*CROCO*HACK*CROCO*HACK* R", "       O*HACK*C       CK*CROCO*HACK*CROCO*HACK*CROCO*H CK*CR CO*HACK  R", "        CK*CROC      *CROCO*HACK*CROCO*HACK*C OC *H CK CR CO  A K*CR", "         ROCO*HA     OCO*HACK*CROCO*HACK*CROCO*HA K   O O H C    O", "         O*HACK*     *HACK*CROCO*HACK*CROCO*HACK*C  CO*H CK*C OC", "          CK*CROC    CK*CROCO*         O*H CK*CROCO*H CK CROCO*", "           ROCO*HACK CROCO*                   CO*HACK*C O O*HACK*", "           O*HACK*CR CO*HAC                      K*CROCO*HA K*CRO O  AC", "              *CR    HACK*C                        CO*HACK*CR  O*HA K*C", "                      *CROCO                          K*CROCO*H  K*CRO O*", "                      OCO*HACK*                          O*HACK*C OCO*HAC", "                      *HACK*CRO                             *CROCO*HACK*C", "                         CROC                                 O*HACK*CRO", "                                                               CK*CROCO*", "                                                                 OCO*"], ART_W = Math.max(...ART.map(s => s.length));
 $("art").textContent = ART.join("\n");
 $("langBtn").textContent = english ? "Русский" : "English"; $("langBtn").onclick = switchLang;
+$("codeBtn").onclick = askCode; $("codeBtn").hidden = !HOST;
+if (FRAME) { $("tabNote").hidden = false; $("tabNote").lastChild.textContent = T(": там прогресс сохраняется сам."); const aim = () => { $("tabLink").href = location.origin + location.pathname + (P.key && P.own ? "#k=" + P.key : ""); }; aim(); for (const n of ["pointerdown", "click"]) $("tabLink").addEventListener(n, aim); }
 $("power").onclick = () => {
   $("boot").hidden = true; beep(220, .4, "triangle", .06, 880); drawBar(); fit();
   const gone = Date.now() - (old.at || Date.now()); welcome = welcome || (!P.key && away > 1 && gone > 60000 ? away : null); setTimeout(() => { greet(); showMail(); }, 300);
 };
 fit(); requestAnimationFrame(frame);
 // ссылка для входа с другого устройства
-const link = /^#k=([0-9a-f]{32})$/.exec(location.hash);
-if (link) { history.replaceState(null, "", location.pathname); if (link[1] !== P.key) { $("boot").hidden = true; box(T("Войти по ссылке?"), "", T("Откроется аккаунт из ссылки. Тот, что на этом устройстве, здесь заменится."), [[T("Нет"), begin], [T("Войти"), () => { P.key = link[1]; P.queue = []; save(); begin(); }]], true); } else begin(); } else begin();
+const link = /^#k=([0-9a-f]{32}|[0-9a-f]{64})$/.exec(location.hash);
+if (link) { history.replaceState(null, "", location.pathname); if (!P.key) { P.key = link[1]; P.queue = []; save(); begin(); } else if (link[1] !== P.key) { $("boot").hidden = true; box(T("Войти по ссылке?"), "", T("Откроется аккаунт из ссылки. Тот, что на этом устройстве, здесь заменится."), [[T("Нет"), begin], [T("Войти"), () => { P.key = link[1]; P.code = ""; P.queue = []; save(); begin(); }]], true); } else begin(); } else begin();
 function begin() { initTelegram(); if (window.Telegram || !location.hash.includes("tgWebAppData")) return connect(); let n = 0; const w = setInterval(() => { initTelegram(); if (tgDone || ++n > 25) { clearInterval(w); connect(); } }, 200); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { wait = 1500; connect(); } });
 </script>
