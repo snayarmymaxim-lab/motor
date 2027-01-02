@@ -91,6 +91,14 @@
   .keys span.hint { border-color: var(--go); background: #1d5535e6; } .keys span.press { background: var(--go); color: #000; }
   #skip { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 12px); color: var(--go); background: #000c; padding: 4px 10px; font-size: 13px; }
 
+  /* вход по коду: лежит вне повёрнутого экрана, чтобы обычная клавиатура и вставка работали как везде */
+  #login { position: fixed; inset: 0; z-index: 40; background: #000; color: #d5f0de; font: 16px/1.4 ui-monospace, Menlo, Consolas, monospace; padding: calc(env(safe-area-inset-top) + 14px) 16px 16px; overflow: auto; touch-action: auto; }
+  #login form { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; } #login h2 { color: var(--go); font-size: 21px; } #login p { color: var(--dim); font-size: 14px; }
+  #login input, #copyBuf { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: auto; }
+  #login input { width: 100%; font: 700 22px/1.2 ui-monospace, Menlo, Consolas, monospace; text-align: center; color: var(--gold); background: #06100a; border: 1px solid var(--go); border-radius: 9px; padding: 12px 6px; }
+  #login nav { display: flex; gap: 8px; } #login nav button { border-color: #2b5a3e; flex: 1; padding: 13px 6px; } #loginMsg { min-height: 20px; } #loginMsg.ok { color: var(--go); } #loginMsg.no { color: var(--bad); }
+  #copyBuf { position: fixed; left: 0; top: 0; opacity: 0; font-size: 16px; }
+
   #boot { position: absolute; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 20px calc(var(--r) + 40px) 20px calc(var(--l) + 40px); }
   #boot h1 { font-size: 40px; line-height: 1; color: var(--go); letter-spacing: -1px; } #boot p { max-width: 520px; color: var(--dim); font-size: 15px; } #boot button { font-size: 17px; padding: 13px 24px; margin: 0 4px 6px 0; } #boot a { color: var(--go); }
 </style>
@@ -114,10 +122,13 @@
   <div id="box" hidden><div role="dialog"></div></div>
   <div id="boot"><h1>Кроко-взлом</h1><p>Печатай код, вскрывай серверы, взламывай других игроков и расти крокодила. Телефон можно держать как угодно: игра всегда горизонтальная.</p><nav><button class="main" id="power">Включить компьютер</button> <button id="codeBtn">У меня есть код</button> <button id="langBtn"></button></nav><p id="tabNote" hidden><a id="tabLink" target="_blank" rel="noopener">Открыть в отдельной вкладке</a>: там прогресс сохраняется сам.</p></div>
 </div>
+<div id="login" hidden><form><h2>Вход по коду</h2><p>Вставь или набери свои 12 букв.</p>
+  <input id="codeIn" aria-label="Код" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="abcd efgh ijkl">
+  <nav><button type="button" id="pasteBtn">📋 Вставить</button><button class="main" id="loginGo">Войти</button></nav><p id="loginMsg" role="status"></p><nav><button type="button" id="loginX">Назад</button></nav></form></div>
 <script type="module">
-import * as R from "./rules.js?v=5";                    // цены, награды, крокодил и команды консоли лежат там
-import { stage, fight, FIGHT } from "./croc.js?v=5";
-import { EN, SERVER_EN } from "./lang.js?v=5";        // английские тексты
+import * as R from "./rules.js?v=6";                    // цены, награды, крокодил и команды консоли лежат там
+import { stage, fight, FIGHT } from "./croc.js?v=6";
+import { EN, SERVER_EN } from "./lang.js?v=6";        // английские тексты
 const { TARGETS, ROUTERS, MODS, MINERS, CROCS } = R;
 
 // =================== МОЖНО МЕНЯТЬ ===================
@@ -138,7 +149,7 @@ const T = s => english && Object.hasOwn(EN, s) ? EN[s] : s, fromRu = s => englis
 for (const a of [...TARGETS]) a[0] = T(a[0]); ROUTERS.forEach((r, i) => ROUTERS[i] = T(r)); for (const m of MINERS) m[1] = T(m[1]); for (const k in MODS) { MODS[k][1] = T(MODS[k][1]); MODS[k][2] = T(MODS[k][2]); } for (const k in R.COMMANDS) R.COMMANDS[k][3] = T(R.COMMANDS[k][3]);
 const targetOf = i => { const [n, ic] = R.targetOf(i); return [fromRu(n), ic]; };
 document.documentElement.lang = english ? "en" : "ru"; document.title = T("Кроко-взлом");
-for (const e of document.querySelectorAll("#boot h1, #boot h1 + p, #tabLink, #codeBtn, #power, #quit, #skip, #defend, #con .cap span, #arena small")) e.textContent = T(e.textContent);
+for (const e of document.querySelectorAll("#boot h1, #login h2, #login h2 + p, #pasteBtn, #loginGo, #loginX, #boot h1 + p, #tabLink, #codeBtn, #power, #quit, #skip, #defend, #con .cap span, #arena small")) e.textContent = T(e.textContent);
 
 const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Up = s => s[0].toUpperCase() + s.slice(1), hex = n => Array.from({ length: n }, () => "0123456789ABCDEF"[rnd(16)]).join("");
@@ -158,6 +169,7 @@ const buzz = k => { try { k === "bad" ? tg.HapticFeedback.notificationOccurred("
 // Размер берём у невидимой рамки и проверяем постоянно: айфон присылает сигнал о повороте раньше, чем меняет размеры
 let sw = 0, sh = 0, W = 0, H = 0, turned = false;
 function fit() {
+  if (!$("login").hidden) return;                             // клавиатура телефона сжимает страницу, игру под неё не подгоняем
   const w = $("probe").clientWidth || innerWidth, h = $("probe").clientHeight || innerHeight;
   if (scrollX || scrollY) scrollTo(0, 0);
   if (w === sw && h === sh) return;
@@ -222,21 +234,41 @@ async function newKey() {                                  // ключ ново�
   try { const code = [...r].map(x => "abcdefghijklmnopqrstuvwxyz"[x % 26]).join(""); P.fresh = await keyOf(code); P.freshCode = code; } catch (e) { P.fresh = [...r].slice(0, 4).map(x => x.toString(16).padStart(8, "0")).join(""); P.freshCode = ""; }
 }
 let trying = null;                                         // прежний аккаунт, пока проверяем код
+// из вставленного текста берём только код, даже если скопировано лишнее
+const cleanCode = t => { const x = String(t).toLowerCase(), m = x.match(/(?:^|[^a-z])([a-z]{4})[\s-]+([a-z]{4})[\s-]+([a-z]{4})(?![a-z])/) || x.match(/(?:^|[^a-z])([a-z]{12})(?![a-z])/); return m ? m.slice(1).join("") : x.replace(/^\s*login\s/, "").replace(/[^a-z]/g, ""); };
+function askCode() { closeWin(); $("codeIn").value = ""; $("loginMsg").textContent = ""; $("login").hidden = false; tell = (t, c) => { $("loginMsg").textContent = t; $("loginMsg").className = c; }; $("codeIn").focus(); }
+function closeLogin() { $("codeIn").blur(); $("login").hidden = true; tell = (t, c) => say(t, c); sw = sh = 0; fit(); }
+function loggedIn() { const form = !$("login").hidden; if (form) closeLogin(); closeCon(); if (!$("boot").hidden) $("power").click(); }
+$("login").querySelector("form").onsubmit = e => { e.preventDefault(); login($("codeIn").value); };
+$("loginX").onclick = closeLogin;
+const take = t => { const c = cleanCode(t); $("codeIn").value = c.slice(0, 12).replace(/(.{4})(?=.)/g, "$1 "); if (c.length === 12) { $("codeIn").blur(); login(c); } else tell(T("в коде должно быть 12 букв"), "no"); };
+$("codeIn").addEventListener("paste", e => { const t = e.clipboardData && e.clipboardData.getData("text"); if (t) { e.preventDefault(); take(t); } });
+$("pasteBtn").onclick = async () => {                       // браузер может не пустить кнопку к буферу: тогда вставляют сами
+  try { const t = await navigator.clipboard.readText(); if (t.trim()) return take(t); } catch (e) {}
+  tell(matchMedia("(pointer: coarse)").matches ? T("Браузер не дал вставить кнопкой. Подержи палец на поле и нажми «Вставить».") : T("Браузер не дал вставить кнопкой. Щёлкни по полю и нажми Ctrl+V или Cmd+V."), "no"); $("codeIn").focus();
+};
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const a = el("textarea"); a.id = "copyBuf"; a.value = text; document.body.append(a); a.select(); a.setSelectionRange(0, 99); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok;
+}
+let tell = (t, c) => say(t, c);
 async function login(text) {
-  const code = text.replace(/[^a-z]/g, ""); if (code.length !== 12) return say(T("в коде должно быть 12 букв"), "no");
-  if (!HOST || !live) return say(T("нет связи с сервером, попробуй чуть позже"), "no"); if (code === P.code) return say(T("ты уже в этом аккаунте"), "ok");
-  let key; try { key = await keyOf(code); } catch (e) { return say(T("этот браузер не умеет входить по коду"), "no"); }
-  say(T("проверяю код..."), "dim"); trying = { key: P.key, code: P.code, S: JSON.parse(JSON.stringify(S)) }; P.key = key; P.code = code; P.queue = []; reconnect();
+  const code = cleanCode(text); if (code.length !== 12) return tell(T("в коде должно быть 12 букв"), "no");
+  for (let n = 0; HOST && !live && n < 24; n++) { if (!n) tell(T("соединяюсь с сервером..."), "dim"); await new Promise(r => setTimeout(r, 250)); }
+  if (trying) return; if (!HOST || !live) return tell(T("нет связи с сервером, попробуй чуть позже"), "no"); if (code === P.code) return tell(T("ты уже в этом аккаунте"), "ok");
+  let key; try { key = await keyOf(code); } catch (e) { return tell(T("этот браузер не умеет входить по коду"), "no"); }
+  tell(T("проверяю код..."), "dim"); trying = { key: P.key, code: P.code, S: JSON.parse(JSON.stringify(S)) }; P.key = key; P.code = code; P.queue = []; reconnect();
 }
 function reconnect() { live = false; const w = ws; ws = null; if (w) { w.onclose = w.onmessage = null; w.close(); } connect(); }
 function checkLogin(m) {                                   // true, если код не подошёл: сервер завёл по нему пустой аккаунт
   if (!trying) return false; const t = trying; trying = null;
-  if (m.S.xp || m.S.total) { P.codeShown = true; say(T("готово, с возвращением, ") + m.S.nick, "ok"); setTimeout(closeCon, 700); return false; }
-  P.key = t.key; P.code = t.code; S = t.S; save(); say(T("такого кода нет, проверь буквы"), "no"); reconnect(); return true;
+  if (m.S.xp || m.S.total) { P.codeShown = true; tell(T("готово, с возвращением, ") + m.S.nick, "ok"); setTimeout(loggedIn, 700); return false; }
+  P.key = t.key; P.code = t.code; S = t.S; save(); tell(T("такого кода нет, проверь буквы"), "no"); reconnect(); return true;
 }
+function codeBox(copied) { box(T("Сохрани свой код"), showCode(), copied ? T("Скопировано! Вставь код в заметки. В следующий раз нажми «У меня есть код».") : T("На этом сайте браузер может стереть прогресс. Скопируй код в заметки или сделай скриншот: по нему прогресс вернётся. Никому его не показывай."), [[T("Скопировать код"), async () => codeBox(await copy(showCode()))], [T("Я сохранил"), () => {}]]); }
 function offerCode() {
   if (!FRAME || !live || !P.code || !P.own || P.codeShown || !S.open || G || !$("boot").hidden || !$("box").hidden || !$("arena").hidden || !$("con").hidden) return; P.codeShown = true; save();
-  box(T("Сохрани свой код"), showCode(), T("На этом сайте браузер может стереть прогресс. Сделай скриншот: в следующий раз нажми «У меня есть код» и набери эти буквы. Никому его не показывай."), [[T("Я сохранил"), () => {}]]);
+  codeBox(false);
 }
 
 // ---------- связь с сервером ----------
@@ -352,10 +384,10 @@ const LETTERS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map(x => [...x]);
 const keyEls = makeKeys($("keys"), LETTERS, c => press(c));
 const conEls = makeKeys($("conKeys"), [LETTERS[0], LETTERS[1], [...LETTERS[2], "del"], ["help", "space", "enter"]], c => conKey(c));
 addEventListener("keydown", e => {
-  if ($("con").hidden || !$("box").hidden || e.ctrlKey || e.metaKey) return; const c = /^Key([A-Z])$/.exec(e.code), k = c ? c[1].toLowerCase() : { Space: "space", Enter: "enter", Backspace: "del", Escape: "exit" }[e.code];
+  if (!$("login").hidden || $("con").hidden || !$("box").hidden || e.ctrlKey || e.metaKey) return; const c = /^Key([A-Z])$/.exec(e.code), k = c ? c[1].toLowerCase() : { Space: "space", Enter: "enter", Backspace: "del", Escape: "exit" }[e.code];
   if (k) { e.preventDefault(); k === "exit" ? closeCon() : conKey(k); }
 });
-addEventListener("keydown", e => { if (!G || e.ctrlKey || e.metaKey || e.repeat) return; const c = /^Key([A-Z])$/.exec(e.code); if (c) { e.preventDefault(); press(c[1].toLowerCase()); } });
+addEventListener("keydown", e => { if (!$("login").hidden || !G || e.ctrlKey || e.metaKey || e.repeat) return; const c = /^Key([A-Z])$/.exec(e.code); if (c) { e.preventDefault(); press(c[1].toLowerCase()); } });
 
 function layout() {
   const kh = clamp(H * .43, 128, 200); $("keys").style.height = kh + "px";
@@ -498,12 +530,12 @@ function list() {
     item("🪪", T("Ник: ") + S.nick, T("нажми для случайного или набери в консоли: nick имя"), "", () => act({ do: "nick", n: pick(["neo", "dark", "acid", "pixel", "turbo", "ghost", "cyber", "toxic"]) + "_" + pick(["croco", "gator", "byte", "wolf", "root", "fang"]) + rnd(99) }))];
   a.push(item("🌍", T("Язык: русский"), T("нажми, чтобы переключить на английский"), "", switchLang));
   if (P.code && P.own) a.push(item("🔐", T("Код для входа: ") + (win.code ? showCode() : "•••• •••• ••••"), T("нажми, чтобы увидеть. По нему прогресс вернётся на любом устройстве"), "", () => { win.code = !win.code; drawWin(); }));
+  if (P.code && P.own) a.push(item("📋", win.copied ? T("Скопировано") : T("Скопировать код"), T("чтобы сохранить в заметках"), "", async () => { const w = win; w.copied = await copy(showCode()); drawWin(); }));
   a.push(item("↩️", T("Войти по коду"), T("если играл раньше или на другом устройстве"), "", askCode));
   if (P.key && P.own && !P.code) a.push(item("🔑", win.copied ? T("Скопировано") : T("Скопировать ссылку для входа"), T("откроет твой аккаунт на другом устройстве. Никому не давай!"), "", () => { navigator.clipboard.writeText(location.origin + location.pathname + "#k=" + P.key).then(() => { win.copied = true; drawWin(); }).catch(() => {}); }));
   a.push(item("🗑️", T("Начать с нуля"), T("сотрёт деньги, сеть, майнеры и крокодила"), "", () => box(T("Начать с нуля?"), "", T("Всё, что ты заработал, пропадёт."), [[T("Нет, оставить"), () => {}], [T("Да, стереть"), () => { act({ do: "reset" }); drawBar(); drawWin(); }]], true)));
   return a;
 }
-function askCode() { $("boot").hidden = true; openCon(); typed = "login "; say(T("Набери код из 12 букв и нажми ввод."), "dim"); drawAsk(); }
 function switchLang() { P.lang = english ? "ru" : "en"; save(); location.reload(); }
 function askRaid(p) { box(T("Взломать ") + p.nick + "?", "", (p.on ? T("Он в сети и может отбиться.") : T("Его сейчас нет в сети.")) + (p.croc ? T("\nУ него крокодил ") + p.croc + T(" уровня. Если не успеешь, он приползёт к тебе за деньгами.") + (p.odds ? T("\nШанс, что твоего крокодила съедят: ") + Math.round(p.odds * 100) + "%." : "") : T("\nЕсли не успеешь, ничего не потеряешь.")), [[T("Взломать"), () => send({ t: "raid", to: p.id })], [T("Не сейчас"), () => {}]], !!p.odds); }
 function buy(a) { if (act(a) === false) return; beep(500, .13, "triangle", .06, 1000); buzz("medium"); }
@@ -602,7 +634,8 @@ const ART = ["        *  OC *HA K*C  CO   C", "   CK CROCO*HACK*CRO O*H CK  ROCO
 $("art").textContent = ART.join("\n");
 $("langBtn").textContent = english ? "Русский" : "English"; $("langBtn").onclick = switchLang;
 $("codeBtn").onclick = askCode; $("codeBtn").hidden = !HOST;
-if (FRAME) { $("tabNote").hidden = false; $("tabNote").lastChild.textContent = T(": там прогресс сохраняется сам."); const aim = () => { $("tabLink").href = location.origin + location.pathname + (P.key && P.own ? "#k=" + P.key : ""); }; aim(); for (const n of ["pointerdown", "click"]) $("tabLink").addEventListener(n, aim); }
+if (FRAME) { $("bar").style.paddingRight = "calc(var(--r) + 58px)";   // в углу itch.io рисует кнопку полного экрана
+  $("tabNote").hidden = false; $("tabNote").lastChild.textContent = T(": там прогресс сохраняется сам."); const aim = () => { $("tabLink").href = location.origin + location.pathname + (P.key && P.own ? "#k=" + P.key : ""); }; aim(); for (const n of ["pointerdown", "click"]) $("tabLink").addEventListener(n, aim); }
 $("power").onclick = () => {
   $("boot").hidden = true; beep(220, .4, "triangle", .06, 880); drawBar(); fit();
   const gone = Date.now() - (old.at || Date.now()); welcome = welcome || (!P.key && away > 1 && gone > 60000 ? away : null); setTimeout(() => { greet(); showMail(); }, 300);
